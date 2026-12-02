@@ -31,14 +31,14 @@ class ArgAdminFlag {
     static boolean argumentAdminFlag(CommandSender p, String[] args) {
 
         if (args.length < 5) {
-            PSL.msg(p, ArgAdmin.getFlagHelp());
+            p.sendMessage(ArgAdmin.getFlagHelpComponent());
             return true;
         }
 
         String flag, value = "", gee = "";
         World w = Bukkit.getWorld(args[2]);
         if (w == null)
-            return PSL.msg(p, PSL.INVALID_WORLD.msg());
+            return PSL.INVALID_WORLD.sendRendered(p, java.util.Map.of());
 
         if (args[3].equalsIgnoreCase("-g")) {
             flag = args[5];
@@ -50,7 +50,7 @@ class ArgAdminFlag {
         }
 
         if (WGUtils.getFlagRegistry().get(flag) == null)
-            return PSL.msg(p, PSL.FLAG_NOT_SET.msg());
+            return PSL.FLAG_NOT_SET.sendRendered(p, java.util.Map.of("%flag%", flag));
 
         final String fValue = value, fGee = gee;
         RegionManager rgm = WGUtils.getRegionManagerWithWorld(w);

@@ -58,17 +58,17 @@ public class ArgRegion implements PSCommandArg {
         RegionManager rgm = WGUtils.getRegionManagerWithPlayer(p);
 
         if (!p.hasPermission("protectionstones.region")) {
-            PSL.msg(p, PSL.NO_PERMISSION_REGION.msg());
+            PSL.NO_PERMISSION_REGION.sendRendered(p, java.util.Map.of());
             return true;
         }
 
         if (args.length < 3) {
-            PSL.msg(p, PSL.REGION_HELP.msg());
+            PSL.REGION_HELP.sendRendered(p, java.util.Map.of());
             return true;
         }
 
         if (!UUIDCache.containsName(args[2])) {
-            PSL.msg(p, PSL.PLAYER_NOT_FOUND.msg());
+            PSL.PLAYER_NOT_FOUND.sendRendered(p, java.util.Map.of());
             return true;
         }
 
@@ -85,13 +85,10 @@ public class ArgRegion implements PSCommandArg {
             }
 
             if (!found) {
-                PSL.msg(p, PSL.REGION_NOT_FOUND_FOR_PLAYER.msg()
-                        .replace("%player%", args[2]));
+                PSL.REGION_NOT_FOUND_FOR_PLAYER.sendRendered(p, Map.of("%player%", args[2]));
             } else {
                 regionMessage = new StringBuilder(regionMessage.substring(0, regionMessage.length() - 2) + ".");
-                PSL.msg(p, PSL.REGION_LIST.msg()
-                        .replace("%player%", args[2])
-                        .replace("%regions%", regionMessage));
+                PSL.REGION_LIST.sendRendered(p, Map.of("%player%", args[2], "%regions%", regionMessage.toString()));
             }
 
         } else if ((args[1].equalsIgnoreCase("remove")) || (args[1].equalsIgnoreCase("disown"))) {
@@ -116,17 +113,17 @@ public class ArgRegion implements PSCommandArg {
             }
 
             if (!found) {
-                PSL.msg(p, PSL.REGION_NOT_FOUND_FOR_PLAYER.msg().replace("%player%", args[2]));
+                PSL.REGION_NOT_FOUND_FOR_PLAYER.sendRendered(p, Map.of("%player%", args[2]));
                 return true;
             }
 
             if (args[1].equalsIgnoreCase("remove")) {
-                PSL.msg(p, PSL.REGION_REMOVE.msg().replace("%player%", args[2]));
+                PSL.REGION_REMOVE.sendRendered(p, Map.of("%player%", args[2]));
             } else if (args[1].equalsIgnoreCase("disown")) {
-                PSL.msg(p, PSL.REGION_DISOWN.msg().replace("%player%", args[2]));
+                PSL.REGION_DISOWN.sendRendered(p, Map.of("%player%", args[2]));
             }
         } else {
-            PSL.msg(p, PSL.REGION_HELP.msg());
+            PSL.REGION_HELP.sendRendered(p, java.util.Map.of());
         }
         return true;
     }

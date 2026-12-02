@@ -55,29 +55,29 @@ public class ArgPriority implements PSCommandArg {
         PSRegion r = PSRegion.fromLocationGroup(p.getLocation());
 
         if (!p.hasPermission("protectionstones.priority")) {
-            PSL.msg(p, PSL.NO_PERMISSION_PRIORITY.msg());
+            PSL.NO_PERMISSION_PRIORITY.sendRendered(p, java.util.Map.of());
             return true;
         }
         if (r == null) {
-            PSL.msg(p, PSL.NOT_IN_REGION.msg());
+            PSL.NOT_IN_REGION.sendRendered(p, java.util.Map.of());
             return true;
         }
         if (WGUtils.hasNoAccess(r.getWGRegion(), p, WorldGuardPlugin.inst().wrapPlayer(p), false)) {
-            PSL.msg(p, PSL.NO_ACCESS.msg());
+            PSL.NO_ACCESS.sendRendered(p, java.util.Map.of());
             return true;
         }
         if (args.length < 2) {
             int priority = r.getWGRegion().getPriority();
-            PSL.msg(p, PSL.PRIORITY_INFO.msg().replace("%priority%", "" + priority));
+            PSL.PRIORITY_INFO.sendRendered(p, java.util.Map.of("%priority%", "" + priority));
             return true;
         }
 
         try {
             int priority = Integer.parseInt(args[1]);
             r.getWGRegion().setPriority(priority);
-            PSL.msg(p, PSL.PRIORITY_SET.msg());
+            PSL.PRIORITY_SET.sendRendered(p, java.util.Map.of());
         } catch (NumberFormatException e) {
-            PSL.msg(p, PSL.PRIORITY_ERROR.msg());
+            PSL.PRIORITY_ERROR.sendRendered(p, java.util.Map.of());
         }
         return true;
     }

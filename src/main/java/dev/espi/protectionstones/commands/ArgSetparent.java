@@ -29,6 +29,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public class ArgSetparent implements PSCommandArg {
     @Override
@@ -54,28 +55,28 @@ public class ArgSetparent implements PSCommandArg {
     @Override
     public boolean executeArgument(CommandSender s, String[] args, HashMap<String, String> flags) {
         if (!s.hasPermission("protectionstones.setparent")) {
-            PSL.msg(s, PSL.NO_PERMISSION_SETPARENT.msg());
+            PSL.NO_PERMISSION_SETPARENT.sendRendered(s, java.util.Map.of());
             return true;
         }
         Player p = (Player) s;
         PSRegion r = PSRegion.fromLocationGroup(p.getLocation());
         if (r == null) {
-            PSL.msg(s, PSL.NOT_IN_REGION.msg());
+            PSL.NOT_IN_REGION.sendRendered(s, java.util.Map.of());
             return true;
         }
         if (WGUtils.hasNoAccess(r.getWGRegion(), p, WorldGuardPlugin.inst().wrapPlayer(p), false)) {
-            PSL.msg(s, PSL.NO_ACCESS.msg());
+            PSL.NO_ACCESS.sendRendered(s, java.util.Map.of());
             return true;
         }
         if (args.length != 2) {
-            PSL.msg(s, PSL.SETPARENT_HELP.msg());
+            PSL.SETPARENT_HELP.sendRendered(s, java.util.Map.of());
             return true;
         }
 
         if (args[1].equals("none")) { // remove parent
             try {
                 r.setParent(null);
-                PSL.msg(s, PSL.SETPARENT_SUCCESS_REMOVE.msg().replace("%id%", r.getName() == null ? r.getId() : r.getName()));
+                PSL.SETPARENT_SUCCESS_REMOVE.sendRendered(s, Map.of("%id%", r.getName() == null ? r.getId() : r.getName()));
             } catch (ProtectedRegion.CircularInheritanceException e) {
                 e.printStackTrace(); // won't happen ever
             }
@@ -83,11 +84,11 @@ public class ArgSetparent implements PSCommandArg {
             List<PSRegion> parent = ProtectionStones.getPSRegions(p.getWorld(), args[1]);
 
             if (parent.isEmpty()) {
-                PSL.msg(s, PSL.REGION_DOES_NOT_EXIST.msg());
+                PSL.REGION_DOES_NOT_EXIST.sendRendered(s, java.util.Map.of());
                 return true;
             }
             if (!p.hasPermission("protectionstones.setparent.others") && !parent.get(0).isOwner(p.getUniqueId())) {
-                PSL.msg(s, PSL.NO_PERMISSION_SETPARENT_OTHERS.msg());
+                PSL.NO_PERMISSION_SETPARENT_OTHERS.sendRendered(s, java.util.Map.of());
                 return true;
             }
             if (parent.size() > 1) {
@@ -98,12 +99,12 @@ public class ArgSetparent implements PSCommandArg {
             try {
                 r.setParent(parent.get(0));
             } catch (ProtectedRegion.CircularInheritanceException e) {
-                PSL.msg(s, PSL.SETPARENT_CIRCULAR_INHERITANCE.msg());
+                PSL.SETPARENT_CIRCULAR_INHERITANCE.sendRendered(s, java.util.Map.of());
                 return true;
             }
 
-            PSL.msg(s, PSL.SETPARENT_SUCCESS.msg().replace("%id%", r.getName() == null ? r.getId() : r.getName())
-                    .replace("%parent%", parent.get(0).getName() == null ? parent.get(0).getId() : parent.get(0).getName()));
+            PSL.SETPARENT_SUCCESS.sendRendered(s, Map.of("%id%", r.getName() == null ? r.getId() : r.getName(),
+                    "%parent%", parent.get(0).getName() == null ? parent.get(0).getId() : parent.get(0).getName()));
         }
         return false;
     }

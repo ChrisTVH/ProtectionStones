@@ -26,7 +26,7 @@ import dev.espi.protectionstones.ProtectionStones;
 import dev.espi.protectionstones.utils.WGMerge;
 import dev.espi.protectionstones.utils.WGUtils;
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.World;
 import org.bukkit.command.CommandSender;
 import org.bukkit.util.StringUtil;
@@ -72,7 +72,7 @@ public class ArgAdminForceMerge {
     // /ps admin forcemerge [world]
     public static boolean argumentAdminForceMerge(CommandSender p, String[] args) {
         if (args.length < 3) {
-            PSL.msg(p, ArgAdmin.getForceMergeHelp());
+            p.sendMessage(ArgAdmin.getForceMergeHelpComponent());
             return true;
         }
 
@@ -80,14 +80,14 @@ public class ArgAdminForceMerge {
         World w = Bukkit.getWorld(world);
 
         if (w == null) {
-            PSL.msg(p, PSL.INVALID_WORLD.msg());
+            PSL.INVALID_WORLD.sendRendered(p, java.util.Map.of());
             return true;
         }
 
         Set<String> options = new HashSet<>();
         for (int i = 3; i < args.length; i++) {
             if (!flags.contains(args[i])) {
-                PSL.msg(p, ChatColor.RED + "Invalid option.");
+                AdminText.send(p, "Invalid option.", NamedTextColor.RED);
                 return true;
             } else {
                 options.add(args[i]);
@@ -162,10 +162,10 @@ public class ArgAdminForceMerge {
         // actually do region merging
         for (String key : groupToMembers.keySet()) {
             PSRegion root = null;
-            p.sendMessage(ChatColor.GRAY + "Merging these regions into " + key + ":");
+            AdminText.send(p, "Merging these regions into " + key + ":", NamedTextColor.GRAY);
             for (PSRegion r : groupToMembers.get(key)) {
                 if (r.getId().equals(key)) root = r;
-                p.sendMessage(ChatColor.GRAY + r.getId());
+                AdminText.send(p, r.getId(), NamedTextColor.GRAY);
             }
             try {
                 WGMerge.mergeRealRegions(w, rm, root, groupToMembers.get(key));
@@ -174,7 +174,7 @@ public class ArgAdminForceMerge {
             }
         }
 
-        p.sendMessage(ChatColor.GRAY + "Done!");
+        AdminText.send(p, "Done!", NamedTextColor.GRAY);
 
         return true;
     }

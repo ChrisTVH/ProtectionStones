@@ -16,11 +16,11 @@
 package dev.espi.protectionstones.commands;
 
 import com.sk89q.worldguard.bukkit.WorldGuardPlugin;
-import dev.espi.protectionstones.utils.upgrade.LegacyUpgrade;
 import dev.espi.protectionstones.PSL;
 import dev.espi.protectionstones.ProtectionStones;
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.util.StringUtil;
 
@@ -33,29 +33,43 @@ import java.util.*;
 public class ArgAdmin implements PSCommandArg {
 
     // has to be a method, because the base command config option is not available until the plugin is loaded
-    public static String getCleanupHelp() {
-        return ChatColor.AQUA + "> " + ChatColor.GRAY + "/" + ProtectionStones.getInstance().getConfigOptions().base_command +
-                " admin cleanup [remove|preview] [-t typealias (optional)] [days] [world (optional)]";
+    public static String getCleanupHelp() { return plain(getCleanupHelpComponent()); }
+    public static String getFlagHelp() { return plain(getFlagHelpComponent()); }
+    public static String getChangeBlockHelp() { return plain(getChangeBlockHelpComponent()); }
+    public static String getChangeRegionTypeHelp() { return plain(getChangeRegionTypeHelpComponent()); }
+    public static String getForceMergeHelp() { return plain(getForceMergeHelpComponent()); }
+
+    private static String plain(Component value) {
+        return net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(value);
     }
 
-    public static String getFlagHelp() {
-        return ChatColor.AQUA + "> " + ChatColor.GRAY + "/" + ProtectionStones.getInstance().getConfigOptions().base_command +
-                " admin flag [world] [flagname] [value|null|default]";
+    public static Component getCleanupHelpComponent() {
+        return help("cleanup [remove|preview] [-t typealias (optional)] [days] [world (optional)]");
     }
 
-    public static String getChangeBlockHelp() {
-        return ChatColor.AQUA + "> " + ChatColor.GRAY + "/" + ProtectionStones.getInstance().getConfigOptions().base_command +
-                " admin changeblock [world] [oldtypealias] [newtypealias]";
+    public static Component getFlagHelpComponent() {
+        return help("flag [world] [flagname] [value|null|default]");
     }
 
-    public static String getChangeRegionTypeHelp() {
-        return ChatColor.AQUA + "> " + ChatColor.GRAY + "/" + ProtectionStones.getInstance().getConfigOptions().base_command +
-                " admin changeregiontype [world] [oldtype] [newtype]";
+    public static Component getChangeBlockHelpComponent() {
+        return help("changeblock [world] [oldtypealias] [newtypealias]");
     }
 
-    public static String getForceMergeHelp() {
-        return ChatColor.AQUA + "> " + ChatColor.GRAY + "/" + ProtectionStones.getInstance().getConfigOptions().base_command +
-                " admin forcemerge [world]";
+    public static Component getChangeRegionTypeHelpComponent() {
+        return help("changeregiontype [world] [oldtype] [newtype]");
+    }
+
+    public static Component getForceMergeHelpComponent() {
+        return help("forcemerge [world]");
+    }
+
+    private static Component help(String usage) {
+        return Component.text("> ", NamedTextColor.AQUA).append(Component.text(
+                "/" + ProtectionStones.getInstance().getConfigOptions().base_command + " admin " + usage, NamedTextColor.GRAY));
+    }
+
+    private static Component versionLine(String label, Object value) {
+        return Component.text(label, NamedTextColor.AQUA).append(Component.text(String.valueOf(value), NamedTextColor.GRAY));
     }
 
     @Override
@@ -82,7 +96,7 @@ public class ArgAdmin implements PSCommandArg {
     @Override
     public boolean executeArgument(CommandSender s, String[] args, HashMap<String, String> flags) {
         if (!s.hasPermission("protectionstones.admin")) {
-            return PSL.msg(s, PSL.NO_PERMISSION_ADMIN.msg());
+            return PSL.NO_PERMISSION_ADMIN.sendRendered(s, Map.of());
         }
 
         if (args.length < 2) {
@@ -94,10 +108,10 @@ public class ArgAdmin implements PSCommandArg {
             case "help":
                 return ArgAdminHelp.argumentAdminHelp(s, args);
             case "version":
-                s.sendMessage(ChatColor.AQUA + "ProtectionStones: " + ChatColor.GRAY + ProtectionStones.getInstance().getDescription().getVersion());
-                s.sendMessage(ChatColor.AQUA + "Developers: " + ChatColor.GRAY + ProtectionStones.getInstance().getDescription().getAuthors());
-                s.sendMessage(ChatColor.AQUA + "Bukkit:  " + ChatColor.GRAY + Bukkit.getVersion());
-                s.sendMessage(ChatColor.AQUA + "WG: " + ChatColor.GRAY + WorldGuardPlugin.inst().getDescription().getVersion());
+                s.sendMessage(versionLine("ProtectionStones: ", ProtectionStones.getInstance().getDescription().getVersion()));
+                s.sendMessage(versionLine("Developers: ", ProtectionStones.getInstance().getDescription().getAuthors()));
+                s.sendMessage(versionLine("Bukkit:  ", Bukkit.getVersion()));
+                s.sendMessage(versionLine("WG: ", WorldGuardPlugin.inst().getDescription().getVersion()));
                 break;
             case "hide":
                 return ArgAdminHide.argumentAdminHide(s, args);
@@ -123,17 +137,12 @@ public class ArgAdmin implements PSCommandArg {
                 return ArgAdminForceMerge.argumentAdminForceMerge(s, args);
             case "settaxautopayers":
                 return ArgAdminSetTaxAutopayers.argumentAdminSetTaxAutopayers(s, args);
-            case "fixregions":
-                s.sendMessage(ChatColor.YELLOW + "Fixing...");
-                LegacyUpgrade.upgradeRegions();
-                s.sendMessage(ChatColor.YELLOW + "Done!");
-                break;
             case "debug":
                 if (ProtectionStones.getInstance().isDebug()) {
-                    s.sendMessage(ChatColor.YELLOW + "Debug mode is now off.");
+                    s.sendMessage(Component.text("Debug mode is now off.", NamedTextColor.YELLOW));
                     ProtectionStones.getInstance().setDebug(false);
                 } else {
-                    s.sendMessage(ChatColor.YELLOW + "Debug mode is now on.");
+                    s.sendMessage(Component.text("Debug mode is now on.", NamedTextColor.YELLOW));
                     ProtectionStones.getInstance().setDebug(true);
                 }
         }
@@ -143,7 +152,7 @@ public class ArgAdmin implements PSCommandArg {
     @Override
     public List<String> tabComplete(CommandSender sender, String alias, String[] args) {
         if (args.length == 2) {
-            List<String> arg = Arrays.asList("version", "hide", "unhide", "cleanup", "stats", "lastlogon", "lastlogons", "flag", "recreate", "fixregions", "debug", "forcemerge", "changeblock", "changeregiontype", "settaxautopayers");
+            List<String> arg = Arrays.asList("version", "hide", "unhide", "cleanup", "stats", "lastlogon", "lastlogons", "flag", "recreate", "debug", "forcemerge", "changeblock", "changeregiontype", "settaxautopayers");
             return StringUtil.copyPartialMatches(args[1], arg, new ArrayList<>());
         } else if (args.length >= 3 && args[1].equals("forcemerge")) {
             return ArgAdminForceMerge.tabComplete(sender, alias, args);

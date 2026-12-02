@@ -37,11 +37,11 @@ class ArgAdminHide {
             w = ((Player) p).getWorld();
         } else {
             if (args.length != 3) {
-                PSL.msg(p, PSL.ADMIN_CONSOLE_WORLD.msg());
+                PSL.ADMIN_CONSOLE_WORLD.sendRendered(p, java.util.Map.of());
                 return true;
             }
             if (Bukkit.getWorld(args[2]) == null) {
-                PSL.msg(p, PSL.INVALID_WORLD.msg());
+                PSL.INVALID_WORLD.sendRendered(p, java.util.Map.of());
                 return true;
             }
             w = Bukkit.getWorld(args[2]);
@@ -62,8 +62,7 @@ class ArgAdminHide {
             }
 
             String hMessage = args[1].equalsIgnoreCase("unhide") ? "unhidden" : "hidden";
-            PSL.msg(p, PSL.ADMIN_HIDE_TOGGLED.msg()
-                    .replace("%message%", hMessage));
+            PSL.ADMIN_HIDE_TOGGLED.sendRendered(p, java.util.Map.of("%message%", hMessage));
         });
 
         return true;

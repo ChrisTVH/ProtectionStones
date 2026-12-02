@@ -16,44 +16,28 @@
 package dev.espi.protectionstones.commands;
 
 import dev.espi.protectionstones.ProtectionStones;
-import net.md_5.bungee.api.chat.BaseComponent;
-import net.md_5.bungee.api.chat.ClickEvent;
-import net.md_5.bungee.api.chat.HoverEvent;
-import net.md_5.bungee.api.chat.TextComponent;
-import org.bukkit.ChatColor;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.event.ClickEvent;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.command.CommandSender;
 
 public class ArgAdminHelp {
 
     private static void send(CommandSender p, String text, String info, String clickCommand, boolean run) {
-        // Create the main text component from legacy text.
-        BaseComponent[] mainComponents = TextComponent.fromLegacyText(text);
-        TextComponent mainText = new TextComponent("");
-        for (BaseComponent component : mainComponents) {
-            mainText.addExtra(component);
-        }
-
-        // Create the hover event from the info text, add click event after
-        BaseComponent[] hoverComponents = TextComponent.fromLegacyText(info);
-        mainText.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, hoverComponents));
-        //toggle for running on mouse click, currently disabled
-        if (run) {
-            mainText.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, ChatColor.stripColor(clickCommand)));
-        } else {
-            mainText.setClickEvent(new ClickEvent(ClickEvent.Action.SUGGEST_COMMAND, ChatColor.stripColor(clickCommand)));
-        }
-
-        // Send the assembled message.
-        p.spigot().sendMessage(mainText);
+        Component line = Component.text("> ", NamedTextColor.AQUA)
+                .append(Component.text(text, NamedTextColor.GRAY))
+                .hoverEvent(Component.text(info))
+                .clickEvent(run ? ClickEvent.runCommand(clickCommand) : ClickEvent.suggestCommand(clickCommand));
+        p.sendMessage(line);
     }
 
     static boolean argumentAdminHelp(CommandSender p, String[] args) {
         String bc = "/" + ProtectionStones.getInstance().getConfigOptions().base_command;
-        String tx = ChatColor.AQUA + "> " + ChatColor.GRAY + bc;
+        String tx = bc;
 
-        p.sendMessage(ChatColor.DARK_GRAY + "" + ChatColor.STRIKETHROUGH + "===============" +
-                ChatColor.RESET + " PS Admin Help " +
-                ChatColor.DARK_GRAY + ChatColor.STRIKETHROUGH + "===============\n");
+        Component separator = Component.text("===============", NamedTextColor.DARK_GRAY, TextDecoration.STRIKETHROUGH);
+        p.sendMessage(Component.empty().append(separator).append(Component.text(" PS Admin Help ")).append(separator).append(Component.newline()));
 
         send(p,
                 tx + " admin version",
@@ -151,13 +135,8 @@ public class ArgAdminHelp {
                 bc + " admin changeregiontype [world] [oldtype] [newtype]",
                 false);
 
-        send(p,
-                tx + " admin fixregions",
-                "Use this command to recalculate block types for PS regions in a world.\n\n" + bc + " admin fixregions",
-                bc + " admin fixregions",
-                false);
         //add footer since it was missing
-        p.sendMessage(ChatColor.DARK_GRAY + "" + ChatColor.STRIKETHROUGH + "=============================================");
+        p.sendMessage(Component.text("=============================================", NamedTextColor.DARK_GRAY, TextDecoration.STRIKETHROUGH));
 
         return true;
     }

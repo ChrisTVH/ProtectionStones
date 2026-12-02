@@ -44,7 +44,7 @@ class ArgAdminLastlogon {
 
     static boolean argumentAdminLastLogon(CommandSender p, String[] args) {
         if (args.length < 3) {
-            p.sendMessage(PSL.COMMAND_REQUIRES_PLAYER_NAME.msg());
+            PSL.COMMAND_REQUIRES_PLAYER_NAME.sendRendered(p, Map.of());
             return true;
         }
         OfflinePlayer op = Bukkit.getOfflinePlayer(args[2]);
@@ -52,13 +52,10 @@ class ArgAdminLastlogon {
         String playerName = args[2];
         long lastPlayed = (System.currentTimeMillis() - op.getLastPlayed()) / 86400000L;
 
-        PSL.msg(p, PSL.ADMIN_LAST_LOGON.msg()
-                .replace("%player%", playerName)
-                .replace("%days%", "" + lastPlayed));
+        PSL.ADMIN_LAST_LOGON.sendRendered(p, Map.of("%player%", playerName, "%days%", "" + lastPlayed));
 
         if (op.isBanned()) {
-            PSL.msg(p, PSL.ADMIN_IS_BANNED.msg()
-                    .replace("%player%", playerName));
+            PSL.ADMIN_IS_BANNED.sendRendered(p, Map.of("%player%", playerName));
         }
 
         return true;
@@ -70,14 +67,13 @@ class ArgAdminLastlogon {
             try {
                 days = Integer.parseInt(args[2]);
             } catch (Exception e) {
-                PSL.msg(p, PSL.ADMIN_ERROR_PARSING.msg());
+                PSL.ADMIN_ERROR_PARSING.sendRendered(p, Map.of());
                 return true;
             }
         }
 
         final int minDays = days;
-        PSL.msg(p, PSL.ADMIN_LASTLOGONS_HEADER.msg()
-                .replace("%days%", "" + minDays));
+        PSL.ADMIN_LASTLOGONS_HEADER.sendRendered(p, Map.of("%days%", "" + minDays));
 
         Bukkit.getScheduler().runTaskAsynchronously(ProtectionStones.getInstance(), () -> {
             Set<UUID> ownerUuids = collectRegionOwnerUuids();
@@ -109,9 +105,8 @@ class ArgAdminLastlogon {
         int endIndex = Math.min(entries.size(), startIndex + LINES_PER_TICK);
         for (int i = startIndex; i < endIndex; i++) {
             LastLogonEntry entry = entries.get(i);
-            PSL.msg(sender, PSL.ADMIN_LASTLOGONS_LINE.msg()
-                    .replace("%player%", entry.playerName)
-                    .replace("%time%", "" + entry.daysSinceLastPlayed));
+            PSL.ADMIN_LASTLOGONS_LINE.sendRendered(sender, Map.of("%player%", entry.playerName,
+                    "%time%", "" + entry.daysSinceLastPlayed));
         }
 
         if (endIndex < entries.size()) {
@@ -121,9 +116,8 @@ class ArgAdminLastlogon {
             return;
         }
 
-        PSL.msg(sender, PSL.ADMIN_LASTLOGONS_FOOTER.msg()
-                .replace("%count%", "" + entries.size())
-                .replace("%checked%", "" + checkedCount));
+        PSL.ADMIN_LASTLOGONS_FOOTER.sendRendered(sender, Map.of("%count%", "" + entries.size(),
+                "%checked%", "" + checkedCount));
     }
 
     private static Set<UUID> collectRegionOwnerUuids() {

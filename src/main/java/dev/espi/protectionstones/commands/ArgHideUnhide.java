@@ -54,25 +54,25 @@ public class ArgHideUnhide implements PSCommandArg {
 
         // preliminary checks
         if (arg[0].equals("unhide") && !p.hasPermission("protectionstones.unhide"))
-            return PSL.msg(p, PSL.NO_PERMISSION_UNHIDE.msg());
+            return PSL.NO_PERMISSION_UNHIDE.sendRendered(p, java.util.Map.of());
 
         if (arg[0].equals("hide") && !p.hasPermission("protectionstones.hide"))
-            return PSL.msg(p, PSL.NO_PERMISSION_HIDE.msg());
+            return PSL.NO_PERMISSION_HIDE.sendRendered(p, java.util.Map.of());
 
         if (r == null)
-            return PSL.msg(p, PSL.NOT_IN_REGION.msg());
+            return PSL.NOT_IN_REGION.sendRendered(p, java.util.Map.of());
 
         if (WGUtils.hasNoAccess(r.getWGRegion(), p, WorldGuardPlugin.inst().wrapPlayer(p), false))
-            return PSL.msg(p, PSL.NO_ACCESS.msg());
+            return PSL.NO_ACCESS.sendRendered(p, java.util.Map.of());
 
         if (r.isHidden()) {
             if (arg[0].equals("hide")) {
-                return PSL.msg(p, PSL.ALREADY_HIDDEN.msg());
+                return PSL.ALREADY_HIDDEN.sendRendered(p, java.util.Map.of());
             }
             r.unhide();
         } else {
             if (arg[0].equals("unhide")) {
-                return PSL.msg(p, PSL.ALREADY_NOT_HIDDEN.msg());
+                return PSL.ALREADY_NOT_HIDDEN.sendRendered(p, java.util.Map.of());
             }
             r.hide();
         }

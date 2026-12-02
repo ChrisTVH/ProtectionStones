@@ -27,6 +27,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public class ArgSethome implements PSCommandArg {
 
@@ -59,17 +60,17 @@ public class ArgSethome implements PSCommandArg {
 
         WorldGuardPlugin wg = WorldGuardPlugin.inst();
         if (!p.hasPermission("protectionstones.sethome"))
-            return PSL.msg(p, PSL.NO_PERMISSION_SETHOME.msg());
+            return PSL.NO_PERMISSION_SETHOME.sendRendered(p, java.util.Map.of());
 
         if (r == null)
-            return PSL.msg(p, PSL.NOT_IN_REGION.msg());
+            return PSL.NOT_IN_REGION.sendRendered(p, java.util.Map.of());
 
         if (WGUtils.hasNoAccess(r.getWGRegion(), p, wg.wrapPlayer(p), false))
-            return PSL.msg(p, PSL.NO_ACCESS.msg());
+            return PSL.NO_ACCESS.sendRendered(p, java.util.Map.of());
 
         Location l = p.getLocation();
         r.setHome(l.getBlockX(), l.getBlockY(), l.getBlockZ(), l.getYaw(), l.getPitch());
-        return PSL.msg(p, PSL.SETHOME_SET.msg().replace("%psid%", r.getName() != null ? String.format("%s (%s)", r.getName(), r.getId()) : r.getId()));
+        return PSL.SETHOME_SET.sendRendered(p, Map.of("%psid%", r.getName() != null ? String.format("%s (%s)", r.getName(), r.getId()) : r.getId()));
     }
 
     @Override

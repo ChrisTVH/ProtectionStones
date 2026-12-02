@@ -21,7 +21,8 @@ import dev.espi.protectionstones.PSRegion;
 import dev.espi.protectionstones.ProtectionStones;
 import dev.espi.protectionstones.utils.UUIDCache;
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.HumanEntity;
 import org.bukkit.entity.Player;
@@ -54,13 +55,13 @@ public class ArgList implements PSCommandArg {
     @Override
     public boolean executeArgument(CommandSender s, String[] args, HashMap<String, String> flags) {
         if (!s.hasPermission("protectionstones.list"))
-            return PSL.msg(s, PSL.NO_PERMISSION_LIST.msg());
+            return PSL.NO_PERMISSION_LIST.sendRendered(s, Map.of());
 
         if (args.length == 2 && !s.hasPermission("protectionstones.list.others"))
-            return PSL.msg(s, PSL.NO_PERMISSION_LIST_OTHERS.msg());
+            return PSL.NO_PERMISSION_LIST_OTHERS.sendRendered(s, Map.of());
 
         if (args.length == 2 && !UUIDCache.containsName(args[1]))
-            return PSL.msg(s, PSL.PLAYER_NOT_FOUND.msg());
+            return PSL.PLAYER_NOT_FOUND.sendRendered(s, Map.of());
 
         PSPlayer psp = PSPlayer.fromPlayer((Player) s);
 
@@ -74,7 +75,7 @@ public class ArgList implements PSCommandArg {
                 List<PSRegion> regions = PSPlayer.fromUUID(uuid).getPSRegionsCrossWorld(psp.getPlayer().getWorld(), true);
                 display(s, regions, uuid, false);
             } else {
-                PSL.msg(s, PSL.LIST_HELP.msg());
+                PSL.LIST_HELP.sendRendered(s, java.util.Map.of());
             }
         });
         return true;
@@ -94,43 +95,47 @@ public class ArgList implements PSCommandArg {
     }
 
     private void display(CommandSender s, List<PSRegion> regions, UUID pUUID, boolean isCurrentPlayer) {
-        List<String> ownerOf = new ArrayList<>(), memberOf = new ArrayList<>();
+        List<Component> ownerOf = new ArrayList<>(), memberOf = new ArrayList<>();
         for (PSRegion r : regions) {
             if (r.isOwner(pUUID)) {
                 if (r.getName() == null) {
-                    ownerOf.add(ChatColor.GRAY + "> " + ChatColor.AQUA + r.getId());
+                    ownerOf.add(regionLine(r.getId()));
                 } else {
-                    ownerOf.add(ChatColor.GRAY + "> " + ChatColor.AQUA + r.getName() + " (" + r.getId() + ")");
+                    ownerOf.add(regionLine(r.getName() + " (" + r.getId() + ")"));
                 }
             }
             if (r.isMember(pUUID)) {
                 if (r.getName() == null) {
-                    memberOf.add(ChatColor.GRAY + "> " + ChatColor.AQUA + r.getId());
+                    memberOf.add(regionLine(r.getId()));
                 } else {
-                    memberOf.add(ChatColor.GRAY + "> " + ChatColor.AQUA + r.getName() + " (" + r.getId() + ")");
+                    memberOf.add(regionLine(r.getName() + " (" + r.getId() + ")"));
                 }
             }
         }
 
         if (ownerOf.isEmpty() && memberOf.isEmpty()) {
             if (isCurrentPlayer) {
-                PSL.msg(s, PSL.LIST_NO_REGIONS.msg());
+                PSL.LIST_NO_REGIONS.sendRendered(s, Map.of());
             } else {
-                PSL.msg(s, PSL.LIST_NO_REGIONS_PLAYER.msg().replace("%player%", UUIDCache.getNameFromUUID(pUUID)));
+                PSL.LIST_NO_REGIONS_PLAYER.sendRendered(s, Map.of("%player%", UUIDCache.getNameFromUUID(pUUID)));
             }
             return;
         }
 
-        PSL.msg(s, PSL.LIST_HEADER.msg().replace("%player%", UUIDCache.getNameFromUUID(pUUID)));
+        PSL.LIST_HEADER.sendRendered(s, Map.of("%player%", UUIDCache.getNameFromUUID(pUUID)));
 
         if (!ownerOf.isEmpty()) {
-            PSL.msg(s, PSL.LIST_OWNER.msg());
-            for (String str : ownerOf) s.sendMessage(str);
+            PSL.LIST_OWNER.sendRendered(s, Map.of());
+            for (Component line : ownerOf) s.sendMessage(line);
         }
         if (!memberOf.isEmpty()) {
-            PSL.msg(s, PSL.LIST_MEMBER.msg());
-            for (String str : memberOf) s.sendMessage(str);
+            PSL.LIST_MEMBER.sendRendered(s, Map.of());
+            for (Component line : memberOf) s.sendMessage(line);
         }
+    }
+
+    private static Component regionLine(String label) {
+        return Component.text("> ", NamedTextColor.GRAY).append(Component.text(label, NamedTextColor.AQUA));
     }
 
 }

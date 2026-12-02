@@ -50,9 +50,9 @@ public class ArgToggle implements PSCommandArg {
             Player p = (Player) s;
             if (p.hasPermission("protectionstones.toggle")) {
                 ProtectionStones.toggleList.remove(p.getUniqueId());
-                p.sendMessage(PSL.TOGGLE_ON.msg());
+                PSL.TOGGLE_ON.sendRendered(p, java.util.Map.of());
             } else {
-                p.sendMessage(PSL.NO_PERMISSION_TOGGLE.msg());
+                PSL.NO_PERMISSION_TOGGLE.sendRendered(p, java.util.Map.of());
             }
             return true;
         }
@@ -85,9 +85,9 @@ public class ArgToggle implements PSCommandArg {
             Player p = (Player) s;
             if (p.hasPermission("protectionstones.toggle")) {
                 ProtectionStones.toggleList.add(p.getUniqueId());
-                p.sendMessage(PSL.TOGGLE_OFF.msg());
+                PSL.TOGGLE_OFF.sendRendered(p, java.util.Map.of());
             } else {
-                p.sendMessage(PSL.NO_PERMISSION_TOGGLE.msg());
+                PSL.NO_PERMISSION_TOGGLE.sendRendered(p, java.util.Map.of());
             }
             return true;
         }
@@ -123,13 +123,13 @@ public class ArgToggle implements PSCommandArg {
         if (p.hasPermission("protectionstones.toggle")) {
             if (!ProtectionStones.toggleList.contains(p.getUniqueId())) {
                 ProtectionStones.toggleList.add(p.getUniqueId());
-                p.sendMessage(PSL.TOGGLE_OFF.msg());
+                PSL.TOGGLE_OFF.sendRendered(p, java.util.Map.of());
             } else {
                 ProtectionStones.toggleList.remove(p.getUniqueId());
-                p.sendMessage(PSL.TOGGLE_ON.msg());
+                PSL.TOGGLE_ON.sendRendered(p, java.util.Map.of());
             }
         } else {
-            p.sendMessage(PSL.NO_PERMISSION_TOGGLE.msg());
+            PSL.NO_PERMISSION_TOGGLE.sendRendered(p, java.util.Map.of());
         }
         return true;
     }

@@ -21,6 +21,7 @@ import dev.espi.protectionstones.PSL;
 import dev.espi.protectionstones.PSRegion;
 import dev.espi.protectionstones.ProtectionStones;
 import dev.espi.protectionstones.utils.WGUtils;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.*;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -39,7 +40,7 @@ class ArgAdminCleanup {
 
     static boolean argumentAdminCleanup(CommandSender p, String[] preParseArgs) {
         if (preParseArgs.length < 3 || !Arrays.asList("remove", "preview").contains(preParseArgs[2].toLowerCase())) {
-            PSL.msg(p, ArgAdmin.getCleanupHelp());
+            p.sendMessage(ArgAdmin.getCleanupHelpComponent());
             return true;
         }
 
@@ -64,7 +65,8 @@ class ArgAdminCleanup {
             if (p instanceof Player) {
                 w = ((Player) p).getWorld();
             } else {
-                PSL.msg(p, args.size() > 1 ? PSL.INVALID_WORLD.msg() : PSL.ADMIN_CONSOLE_WORLD.msg());
+                if (args.size() > 1) PSL.INVALID_WORLD.sendRendered(p, Map.of());
+                else PSL.ADMIN_CONSOLE_WORLD.sendRendered(p, Map.of());
                 return true;
             }
         }
@@ -73,7 +75,7 @@ class ArgAdminCleanup {
         try {
             days = (args.size() > 0) ? Integer.parseInt(args.get(0)) : 30;
         } catch (Exception e) {
-            PSL.msg(p, PSL.ADMIN_ERROR_PARSING.msg());
+            PSL.ADMIN_ERROR_PARSING.sendRendered(p, Map.of());
             return true;
         }
 
@@ -85,14 +87,14 @@ class ArgAdminCleanup {
                 previewFileOutputStream = new FileWriter(previewFile);
             } catch (IOException e) {
                 e.printStackTrace();
-                p.sendMessage(ChatColor.RED + "Internal error, please check the console logs.");
+                AdminText.send(p, "Internal error, please check the console logs.", NamedTextColor.RED);
                 return true;
             }
         }
 
         RegionManager rgm = WGUtils.getRegionManagerWithWorld(w);
         if (rgm == null) {
-            PSL.msg(p, PSL.INVALID_WORLD.msg());
+            PSL.INVALID_WORLD.sendRendered(p, Map.of());
             return true;
         }
 
@@ -101,9 +103,7 @@ class ArgAdminCleanup {
         int finalDays = days;
 
         Bukkit.getScheduler().runTaskAsynchronously(ProtectionStones.getInstance(), () -> {
-            PSL.msg(p, PSL.ADMIN_CLEANUP_HEADER.msg()
-                    .replace("%arg%", cleanupOperation)
-                    .replace("%days%", "" + finalDays));
+            PSL.ADMIN_CLEANUP_HEADER.sendRendered(p, Map.of("%arg%", cleanupOperation, "%days%", "" + finalDays));
 
             HashSet<UUID> relevantPlayers = new HashSet<>();
             List<PSRegion> psRegions = new ArrayList<>();
@@ -161,12 +161,11 @@ class ArgAdminCleanup {
             Bukkit.getScheduler().runTaskLater(ProtectionStones.getInstance(), () ->
                     processRegion(deleteRegionsIterator, p, isRemoveOperation), 1);
         } else {
-            PSL.msg(p, PSL.ADMIN_CLEANUP_FOOTER.msg()
-                    .replace("%arg%", isRemoveOperation ? "remove" : "preview"));
+            PSL.ADMIN_CLEANUP_FOOTER.sendRendered(p, Map.of("%arg%", isRemoveOperation ? "remove" : "preview"));
 
             if (!isRemoveOperation) {
                 try {
-                    p.sendMessage(ChatColor.YELLOW + "Dumped the list regions that can be deleted in " + previewFile.getName() + " (in the plugin folder).");
+                    AdminText.send(p, "Dumped the list regions that can be deleted in " + previewFile.getName() + " (in the plugin folder).", NamedTextColor.YELLOW);
                     previewFileOutputStream.flush();
                     previewFileOutputStream.close();
                 } catch (IOException e) {
@@ -180,10 +179,10 @@ class ArgAdminCleanup {
         PSRegion r = deleteRegionsIterator.next();
 
         if (isRemoveOperation) {
-            p.sendMessage(ChatColor.YELLOW + "Removed region " + r.getId() + " due to inactive owners.");
+            AdminText.send(p, "Removed region " + r.getId() + " due to inactive owners.", NamedTextColor.YELLOW);
             r.deleteRegion(true);
         } else {
-            p.sendMessage(ChatColor.YELLOW + "Found region " + r.getId() + " that can be deleted.");
+            AdminText.send(p, "Found region " + r.getId() + " that can be deleted.", NamedTextColor.YELLOW);
 
             try {
                 previewFileOutputStream.write(r.getId() + "\n");

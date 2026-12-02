@@ -20,7 +20,7 @@ import com.sk89q.worldguard.protection.managers.RegionManager;
 import dev.espi.protectionstones.ProtectionStones;
 import dev.espi.protectionstones.utils.WGUtils;
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.World;
 import org.bukkit.command.CommandSender;
@@ -46,23 +46,23 @@ class ArgAdminStats {
             for (RegionManager rgm : m.values()) {
                 count += rgm.getRegionCountOfPlayer(wg.wrapOfflinePlayer(op));
             }
-            p.sendMessage(ChatColor.YELLOW + playerName + ":");
-            p.sendMessage(ChatColor.YELLOW + "================");
+            AdminText.send(p, playerName + ":", NamedTextColor.YELLOW);
+            AdminText.send(p, "================", NamedTextColor.YELLOW);
             long firstPlayed = (System.currentTimeMillis() - op.getFirstPlayed()) / 86400000L;
-            p.sendMessage(ChatColor.YELLOW + "First played " + firstPlayed + " days ago.");
+            AdminText.send(p, "First played " + firstPlayed + " days ago.", NamedTextColor.YELLOW);
             long lastPlayed = (System.currentTimeMillis() - op.getLastPlayed()) / 86400000L;
-            p.sendMessage(ChatColor.YELLOW + "Last played " + lastPlayed + " days ago.");
+            AdminText.send(p, "Last played " + lastPlayed + " days ago.", NamedTextColor.YELLOW);
 
             String banMessage = (op.isBanned()) ? "Banned" : "Not Banned";
-            p.sendMessage(ChatColor.YELLOW + banMessage);
-            p.sendMessage(ChatColor.YELLOW + "Regions: " + count);
-            p.sendMessage(ChatColor.YELLOW + "================");
+            AdminText.send(p, banMessage, NamedTextColor.YELLOW);
+            AdminText.send(p, "Regions: " + count, NamedTextColor.YELLOW);
+            AdminText.send(p, "================", NamedTextColor.YELLOW);
             return true;
         }
 
-        p.sendMessage(ChatColor.YELLOW + "================");
-        p.sendMessage(ChatColor.YELLOW + "Regions: " + size);
-        p.sendMessage(ChatColor.YELLOW + "================");
+        AdminText.send(p, "================", NamedTextColor.YELLOW);
+        AdminText.send(p, "Regions: " + size, NamedTextColor.YELLOW);
+        AdminText.send(p, "================", NamedTextColor.YELLOW);
 
         return true;
     }

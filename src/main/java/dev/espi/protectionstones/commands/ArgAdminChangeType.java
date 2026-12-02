@@ -23,7 +23,7 @@ import dev.espi.protectionstones.FlagHandler;
 import dev.espi.protectionstones.PSL;
 import dev.espi.protectionstones.utils.WGUtils;
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.World;
 import org.bukkit.command.CommandSender;
 
@@ -35,17 +35,18 @@ class ArgAdminChangeType {
     // /ps admin changeregiontype [world] [fromblocktype] [toblocktype]
     static boolean argumentAdminChangeType(CommandSender p, String[] args) {
         if (args.length < 5) {
-            return PSL.msg(p, ArgAdmin.getChangeRegionTypeHelp());
+            p.sendMessage(ArgAdmin.getChangeRegionTypeHelpComponent());
+            return true;
         }
 
         World w = Bukkit.getWorld(args[2]);
         if (w == null) {
-            return PSL.msg(p, PSL.INVALID_WORLD.msg());
+            return PSL.INVALID_WORLD.sendRendered(p, java.util.Map.of());
         }
 
         RegionManager rgm = WGUtils.getRegionManagerWithWorld(w);
         if (rgm == null) {
-            return PSL.msg(p, ChatColor.GRAY + "The world does not have WorldGuard configured!");
+            return AdminText.send(p, "The world does not have WorldGuard configured!", NamedTextColor.GRAY);
         }
 
         String fromType = args[3], toType = args[4];
@@ -55,7 +56,7 @@ class ArgAdminChangeType {
             // update block material
             if (r.getFlag(FlagHandler.PS_BLOCK_MATERIAL) != null && r.getFlag(FlagHandler.PS_BLOCK_MATERIAL).equals(fromType)) {
                 r.setFlag(FlagHandler.PS_BLOCK_MATERIAL, toType);
-                p.sendMessage(ChatColor.GRAY + "Updated region " + r.getId());
+                AdminText.send(p, "Updated region " + r.getId(), NamedTextColor.GRAY);
             }
             // update merged regions
             if (r.getFlag(FlagHandler.PS_MERGED_REGIONS_TYPES) != null) {
@@ -65,7 +66,7 @@ class ArgAdminChangeType {
 
                     if (spl.length == 2) {
                         if (spl[1].equals(fromType)) { // if it is of the type to change
-                            p.sendMessage(ChatColor.GRAY + "Updated merged region " + spl[0]);
+                            AdminText.send(p, "Updated merged region " + spl[0], NamedTextColor.GRAY);
                             s.add(spl[0] + " " + toType);
                         } else {
                             s.add(entry);
@@ -78,8 +79,8 @@ class ArgAdminChangeType {
             }
         }
 
-        p.sendMessage(ChatColor.GREEN + "Finished!");
-        p.sendMessage(ChatColor.GRAY + "You should restart the server, and make sure the new block type is configured in the config.");
+        AdminText.send(p, "Finished!", NamedTextColor.GREEN);
+        AdminText.send(p, "You should restart the server, and make sure the new block type is configured in the config.", NamedTextColor.GRAY);
         return true;
     }
 

@@ -23,7 +23,6 @@ import dev.espi.protectionstones.utils.LimitUtil;
 import dev.espi.protectionstones.utils.UUIDCache;
 import org.apache.commons.lang3.math.NumberUtils;
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
@@ -31,6 +30,7 @@ import java.text.DecimalFormat;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public class ArgBuySell implements PSCommandArg {
     @Override
@@ -57,45 +57,44 @@ public class ArgBuySell implements PSCommandArg {
     public boolean executeArgument(CommandSender s, String[] args, HashMap<String, String> flags) {
         Player p = (Player) s;
         if (!p.hasPermission("protectionstones.buysell")) {
-            PSL.msg(p, PSL.NO_PERMISSION_BUYSELL.msg());
+            PSL.NO_PERMISSION_BUYSELL.sendRendered(p, Map.of());
             return true;
         }
 
         if (!ProtectionStones.getInstance().isVaultSupportEnabled()) {
-            Bukkit.getLogger().info(ChatColor.RED + "Vault is required, but is not enabled on this server. Contact an administrator.");
-            s.sendMessage(ChatColor.RED + "Vault is required, but is not enabled on this server. Contact an administrator.");
+            Bukkit.getLogger().info("Vault is required, but is not enabled on this server. Contact an administrator.");
+            s.sendMessage(net.kyori.adventure.text.Component.text(
+                    "Vault is required, but is not enabled on this server. Contact an administrator.",
+                    net.kyori.adventure.text.format.NamedTextColor.RED));
             return true;
         }
 
         PSRegion r = PSRegion.fromLocationGroup(p.getLocation());
         if (r == null)
-            return PSL.msg(p, PSL.NOT_IN_REGION.msg());
+            return PSL.NOT_IN_REGION.sendRendered(p, Map.of());
 
         if (args[0].equals("buy")) { // buying
 
             if (!r.forSale())
-                return PSL.msg(p, PSL.BUY_NOT_FOR_SALE.msg());
+                return PSL.BUY_NOT_FOR_SALE.sendRendered(p, Map.of());
 
             if ((!r.getTypeOptions().permission.equals("") && !p.hasPermission(r.getTypeOptions().permission)))
-                return PSL.msg(p, PSL.NO_PERMISSION_REGION_TYPE.msg());
+                return PSL.NO_PERMISSION_REGION_TYPE.sendRendered(p, Map.of());
 
             // check if player reached region limit
             if (!LimitUtil.check(p, r.getTypeOptions()))
-                return PSL.msg(p, PSL.REACHED_REGION_LIMIT.msg().replace("%limit%", "" + PSPlayer.fromPlayer(p).getGlobalRegionLimits()));
+                return PSL.REACHED_REGION_LIMIT.sendRendered(p, Map.of("%limit%", "" + PSPlayer.fromPlayer(p).getGlobalRegionLimits()));
 
             if (!PSPlayer.fromPlayer(p).hasAmount(r.getPrice()))
-                return PSL.msg(p, PSL.NOT_ENOUGH_MONEY.msg().replace("%price%", new DecimalFormat("#.##").format(r.getPrice())));
+                return PSL.NOT_ENOUGH_MONEY.sendRendered(p, Map.of("%price%", new DecimalFormat("#.##").format(r.getPrice())));
 
-            PSL.msg(p, PSL.BUY_SOLD_BUYER.msg()
-                    .replace("%region%", r.getName() == null ? r.getId() : r.getName())
-                    .replace("%price%", String.format("%.2f", r.getPrice()))
-                    .replace("%player%", UUIDCache.getNameFromUUID(r.getLandlord())));
+            PSL.BUY_SOLD_BUYER.sendRendered(p, Map.of("%region%", r.getName() == null ? r.getId() : r.getName(),
+                    "%price%", String.format("%.2f", r.getPrice()), "%player%", UUIDCache.getNameFromUUID(r.getLandlord())));
 
             if (Bukkit.getPlayer(r.getLandlord()) != null) {
-                PSL.msg(Bukkit.getPlayer(r.getLandlord()), PSL.BUY_SOLD_SELLER.msg()
-                        .replace("%region%", r.getName() == null ? r.getId() : r.getName())
-                        .replace("%price%", String.format("%.2f", r.getPrice()))
-                        .replace("%player%", p.getName()));
+                PSL.BUY_SOLD_SELLER.sendRendered(Bukkit.getPlayer(r.getLandlord()),
+                        Map.of("%region%", r.getName() == null ? r.getId() : r.getName(),
+                                "%price%", String.format("%.2f", r.getPrice()), "%player%", p.getName()));
             }
 
             r.sell(p.getUniqueId());
@@ -103,22 +102,22 @@ public class ArgBuySell implements PSCommandArg {
         } else if (args[0].equals("sell")) { // selling
 
             if (!r.isOwner(p.getUniqueId()))
-                return PSL.msg(p, PSL.NOT_OWNER.msg());
+                return PSL.NOT_OWNER.sendRendered(p, Map.of());
 
             if (args.length != 2)
-                return PSL.msg(p, PSL.SELL_HELP.msg());
+                return PSL.SELL_HELP.sendRendered(p, Map.of());
 
             if (r.getRentStage() != PSRegion.RentStage.NOT_RENTING)
-                return PSL.msg(p, PSL.SELL_RENTED_OUT.msg());
+                return PSL.SELL_RENTED_OUT.sendRendered(p, Map.of());
 
             if (args[1].equals("stop")) {
                 r.setSellable(false, null, 0);
-                PSL.msg(p, PSL.BUY_STOP_SELL.msg());
+                PSL.BUY_STOP_SELL.sendRendered(p, Map.of());
             } else {
                 if (!NumberUtils.isNumber(args[1]))
-                    return PSL.msg(p, PSL.SELL_HELP.msg());
+                    return PSL.SELL_HELP.sendRendered(p, Map.of());
 
-                PSL.msg(p, PSL.SELL_FOR_SALE.msg().replace("%price%", String.format("%.2f", Double.parseDouble(args[1]))));
+                PSL.SELL_FOR_SALE.sendRendered(p, Map.of("%price%", String.format("%.2f", Double.parseDouble(args[1]))));
                 r.setSellable(true, p.getUniqueId(), Double.parseDouble(args[1]));
             }
         }

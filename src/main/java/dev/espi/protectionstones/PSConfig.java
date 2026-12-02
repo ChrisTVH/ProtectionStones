@@ -15,24 +15,15 @@
 
 package dev.espi.protectionstones;
 
-import com.electronwill.nightconfig.core.CommentedConfig;
 import com.electronwill.nightconfig.core.conversion.ObjectConverter;
 import com.electronwill.nightconfig.core.conversion.Path;
 import com.electronwill.nightconfig.core.file.CommentedFileConfig;
 import dev.espi.protectionstones.utils.BlockUtil;
 import dev.espi.protectionstones.utils.RecipeUtil;
-import dev.espi.protectionstones.utils.upgrade.ConfigUpgrades;
-import dev.espi.protectionstones.utils.upgrade.LegacyUpgrade;
 import org.bukkit.Material;
-import org.apache.commons.io.IOUtils;
 
 import java.io.*;
-import java.nio.file.Files;
-import java.nio.file.Paths;
-import java.nio.file.StandardCopyOption;
 import java.util.*;
-import java.util.logging.Level;
-import java.util.logging.Logger;
 
 /**
  * Represents the global config (config.toml) settings.
@@ -94,25 +85,10 @@ public class PSConfig {
 
     static void initConfig() {
 
-        // check if using config v1 or v2 (config.yml -> config.toml)
-        if (new File(ProtectionStones.getInstance().getDataFolder() + "/config.yml").exists() && !ProtectionStones.configLocation.exists()) {
-            LegacyUpgrade.upgradeFromV1V2();
-        }
-
-        // check if config files exist
         try {
-            if (!ProtectionStones.getInstance().getDataFolder().exists()) {
-                ProtectionStones.getInstance().getDataFolder().mkdir();
-            }
-            if (!ProtectionStones.blockDataFolder.exists()) {
-                ProtectionStones.blockDataFolder.mkdir();
-                Files.copy(PSConfig.class.getResourceAsStream("/block1.toml"), Paths.get(ProtectionStones.blockDataFolder.getAbsolutePath() + "/block1.toml"), StandardCopyOption.REPLACE_EXISTING);
-            }
-            if (!ProtectionStones.configLocation.exists()) {
-                Files.copy(PSConfig.class.getResourceAsStream("/config.toml"), Paths.get(ProtectionStones.configLocation.toURI()), StandardCopyOption.REPLACE_EXISTING);
-            }
+            ConfigFiles.initialize(ProtectionStones.getInstance().getDataFolder().toPath());
         } catch (IOException ex) {
-            Logger.getLogger(ProtectionStones.class.getName()).log(Level.SEVERE, null, ex);
+            throw new IllegalStateException("Unable to initialize ProtectionStones configuration", ex);
         }
 
         // keep in mind that there is /ps reload, so clear arrays before adding config options!
@@ -124,71 +100,24 @@ public class PSConfig {
             ProtectionStones.config = CommentedFileConfig.builder(ProtectionStones.configLocation).sync().build();
         }
 
-        // loop upgrades until the config has been updated to the latest version
-        do {
-            ProtectionStones.config.load(); // load latest settings
-
-            // load config into configOptions object
-            ProtectionStones.getInstance().setConfigOptions(new ObjectConverter().toObject(ProtectionStones.config, PSConfig::new));
-
-            // upgrade config if need be (v3+)
-            boolean leaveLoop = ConfigUpgrades.doConfigUpgrades();
-            if (leaveLoop) break; // leave loop if config version is correct
-
-            // save config if upgrading
-            ProtectionStones.config.save();
-        } while (true);
+        ProtectionStones.config.load();
+        ProtectionStones.getInstance().setConfigOptions(new ObjectConverter().toObject(ProtectionStones.config, PSConfig::new));
 
         // load protection stones to options map
         if (ProtectionStones.blockDataFolder.listFiles().length == 0) {
             ProtectionStones.getPluginLogger().warning("The blocks folder is empty! You do not have any protection blocks configured!");
         } else {
 
-            // temp file to load in default ps block config
-            File tempFile;
-            try {
-                tempFile = File.createTempFile("psconfigtemp", ".toml");
-                try (FileOutputStream out = new FileOutputStream(tempFile)) {
-                    IOUtils.copy(PSConfig.class.getResourceAsStream("/block1.toml"), out);
-                }
-            } catch (IOException e) {
-                e.printStackTrace();
-                return;
-            }
-            CommentedFileConfig template = CommentedFileConfig.of(tempFile);
-            template.load();
-
             // iterate over block files and load into map
             ProtectionStones.getPluginLogger().info("Protection Stone Blocks:");
             for (File file : ProtectionStones.blockDataFolder.listFiles()) {
 
-                CommentedFileConfig c = CommentedFileConfig.builder(file).sync().build();
-                c.load();
-
-                // check to make sure all options are not null
-                boolean updated = false;
-                for (String str : template.valueMap().keySet()) {
-                    if (c.get(str) == null) {
-                        c.set(str, template.get(str));
-                        c.setComment(str, template.getComment(str));
-                        updated = true;
-                    } else if (c.get(str) instanceof CommentedConfig) {
-                        // no DFS for now (since there's only 2 layers of config)
-                        CommentedConfig template2 = template.get(str);
-                        CommentedConfig c2 = c.get(str);
-                        for (String str2 : template2.valueMap().keySet()) {
-                            if (c2.get(str2) == null) {
-                                c2.add(str2, template2.get(str2));
-                                c2.setComment(str2, template2.getComment(str2));
-                                updated = true;
-                            }
-                        }
-                    }
+                PSProtectBlock b;
+                try {
+                    b = BlockConfigLoader.load(file.toPath());
+                } catch (IOException e) {
+                    throw new IllegalStateException("Unable to read block configuration " + file, e);
                 }
-                if (updated) c.save();
-
-                // convert toml data into object
-                PSProtectBlock b = new ObjectConverter().toObject(c, PSProtectBlock::new);
 
                 // check if material is valid, and is not a player head (since player heads also have the player name after)
                 if (Material.getMaterial(b.type) == null && !(b.type.startsWith(Material.PLAYER_HEAD.toString()))) {
@@ -220,10 +149,6 @@ public class PSConfig {
 
                 ProtectionStones.protectionStonesOptions.put(b.type, b); // add block
             }
-
-            // cleanup temp file
-            template.close();
-            tempFile.delete();
 
             // setup crafting recipes for all blocks
             RecipeUtil.setupPSRecipes();

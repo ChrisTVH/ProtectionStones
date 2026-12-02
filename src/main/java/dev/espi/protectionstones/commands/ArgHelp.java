@@ -19,13 +19,8 @@ import dev.espi.protectionstones.PSL;
 import dev.espi.protectionstones.ProtectionStones;
 import dev.espi.protectionstones.utils.MiscUtil;
 import dev.espi.protectionstones.utils.TextGUI;
-import net.md_5.bungee.api.chat.ClickEvent;
-import net.md_5.bungee.api.chat.ComponentBuilder;
-import net.md_5.bungee.api.chat.HoverEvent;
-import net.md_5.bungee.api.chat.TextComponent;
-import org.apache.commons.lang3.StringUtils;
-import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.event.ClickEvent;
 import org.bukkit.command.CommandSender;
 
 import java.util.ArrayList;
@@ -35,13 +30,25 @@ import java.util.List;
 
 public class ArgHelp implements PSCommandArg {
 
-    private static class HelpEntry {
+    static class HelpEntry {
         String[] permission;
-        TextComponent msg;
+        Component msg;
+        boolean empty;
 
-        HelpEntry(TextComponent msg, String... permission) {
+        HelpEntry(PSL message, PSL description, String command, String... permission) {
             this.permission = permission;
-            this.msg = msg;
+            this.empty = message.isEmpty();
+            this.msg = message.render(java.util.Map.of())
+                    .clickEvent(ClickEvent.suggestCommand(command))
+                    .hoverEvent(description.render(java.util.Map.of()));
+        }
+
+        boolean visibleTo(CommandSender sender) {
+            if (empty) return false;
+            for (String perm : permission) {
+                if (sender.hasPermission(perm)) return true;
+            }
+            return false;
         }
     }
 
@@ -51,33 +58,33 @@ public class ArgHelp implements PSCommandArg {
         String base = "/" + ProtectionStones.getInstance().getConfigOptions().base_command + " ";
 
         helpMenu.clear();
-        helpMenu.add(new HelpEntry(sendWithPerm(PSL.INFO_HELP.msg(), PSL.INFO_HELP_DESC.msg(), base + "info"), "protectionstones.info"));
-        helpMenu.add(new HelpEntry(sendWithPerm(PSL.ADDREMOVE_HELP.msg(), PSL.ADDREMOVE_HELP_DESC.msg(), base), "protectionstones.members"));
-        helpMenu.add(new HelpEntry(sendWithPerm(PSL.ADDREMOVE_OWNER_HELP.msg(), PSL.ADDREMOVE_OWNER_HELP_DESC.msg(), base), "protectionstones.owners"));
-        helpMenu.add(new HelpEntry(sendWithPerm(PSL.GET_HELP.msg(), PSL.GET_HELP_DESC.msg(), base + "get"), "protectionstones.get"));
-        helpMenu.add(new HelpEntry(sendWithPerm(PSL.GIVE_HELP.msg(), PSL.GIVE_HELP_DESC.msg(), base + "give"), "protectionstones.give"));
-        helpMenu.add(new HelpEntry(sendWithPerm(PSL.COUNT_HELP.msg(), PSL.COUNT_HELP_DESC.msg(), base + "count"), "protectionstones.count", "protectionstones.count.others"));
-        helpMenu.add(new HelpEntry(sendWithPerm(PSL.LIST_HELP.msg(), PSL.LIST_HELP_DESC.msg(), base + "list"), "protectionstones.list", "protectionstones.list.others"));
-        helpMenu.add(new HelpEntry(sendWithPerm(PSL.NAME_HELP.msg(), PSL.NAME_HELP_DESC.msg(), base + "name"), "protectionstones.name"));
-        helpMenu.add(new HelpEntry(sendWithPerm(PSL.MERGE_HELP.msg(), PSL.MERGE_HELP_DESC.msg(), base + "merge"), "protectionstones.merge"));
-        helpMenu.add(new HelpEntry(sendWithPerm(PSL.SETPARENT_HELP.msg(), PSL.SETPARENT_HELP_DESC.msg(), base + "setparent"), "protectionstones.setparent", "protectionstones.setparent.others"));
-        helpMenu.add(new HelpEntry(sendWithPerm(PSL.FLAG_HELP.msg(), PSL.FLAG_HELP_DESC.msg(), base + "flag"), "protectionstones.flags"));
-        helpMenu.add(new HelpEntry(sendWithPerm(PSL.RENT_HELP.msg(), PSL.RENT_HELP_DESC.msg(), base + "rent"), "protectionstones.rent"));
-        helpMenu.add(new HelpEntry(sendWithPerm(PSL.TAX_HELP.msg(), PSL.TAX_HELP_DESC.msg(), base + "tax"), "protectionstones.tax"));
-        helpMenu.add(new HelpEntry(sendWithPerm(PSL.BUY_HELP.msg(), PSL.BUY_HELP_DESC.msg(), base + "buy"), "protectionstones.buysell"));
-        helpMenu.add(new HelpEntry(sendWithPerm(PSL.SELL_HELP.msg(), PSL.SELL_HELP_DESC.msg(), base + "sell"), "protectionstones.buysell"));
-        helpMenu.add(new HelpEntry(sendWithPerm(PSL.HOME_HELP.msg(), PSL.HOME_HELP_DESC.msg(), base + "home"), "protectionstones.home"));
-        helpMenu.add(new HelpEntry(sendWithPerm(PSL.SETHOME_HELP.msg(), PSL.SETHOME_HELP_DESC.msg(), base + "sethome"), "protectionstones.sethome"));
-        helpMenu.add(new HelpEntry(sendWithPerm(PSL.TP_HELP.msg(), PSL.TP_HELP_DESC.msg(), base + "tp"), "protectionstones.tp"));
-        helpMenu.add(new HelpEntry(sendWithPerm(PSL.VISIBILITY_HIDE_HELP.msg(), PSL.VISIBILITY_HIDE_HELP_DESC.msg(), base + "hide"), "protectionstones.hide"));
-        helpMenu.add(new HelpEntry(sendWithPerm(PSL.VISIBILITY_UNHIDE_HELP.msg(), PSL.VISIBILITY_UNHIDE_HELP_DESC.msg(), base + "unhide"), "protectionstones.unhide"));
-        helpMenu.add(new HelpEntry(sendWithPerm(PSL.TOGGLE_HELP.msg(), PSL.TOGGLE_HELP_DESC.msg(), base + "toggle"), "protectionstones.toggle"));
-        helpMenu.add(new HelpEntry(sendWithPerm(PSL.VIEW_HELP.msg(), PSL.VIEW_HELP_DESC.msg(), base + "view"), "protectionstones.view"));
-        helpMenu.add(new HelpEntry(sendWithPerm(PSL.UNCLAIM_HELP.msg(), PSL.UNCLAIM_HELP_DESC.msg(), base + "unclaim"), "protectionstones.unclaim"));
-        helpMenu.add(new HelpEntry(sendWithPerm(PSL.PRIORITY_HELP.msg(), PSL.PRIORITY_HELP_DESC.msg(), base + "priority"), "protectionstones.priority"));
-        helpMenu.add(new HelpEntry(sendWithPerm(PSL.REGION_HELP.msg(), PSL.REGION_HELP_DESC.msg(), base + "region"), "protectionstones.region"));
-        helpMenu.add(new HelpEntry(sendWithPerm(PSL.ADMIN_HELP.msg(), PSL.ADMIN_HELP_DESC.msg(), base + "admin"), "protectionstones.admin"));
-        helpMenu.add(new HelpEntry(sendWithPerm(PSL.RELOAD_HELP.msg(), PSL.RELOAD_HELP_DESC.msg(), base + "reload"), "protectionstones.admin"));
+        helpMenu.add(new HelpEntry(PSL.INFO_HELP, PSL.INFO_HELP_DESC, base + "info", "protectionstones.info"));
+        helpMenu.add(new HelpEntry(PSL.ADDREMOVE_HELP, PSL.ADDREMOVE_HELP_DESC, base, "protectionstones.members"));
+        helpMenu.add(new HelpEntry(PSL.ADDREMOVE_OWNER_HELP, PSL.ADDREMOVE_OWNER_HELP_DESC, base, "protectionstones.owners"));
+        helpMenu.add(new HelpEntry(PSL.GET_HELP, PSL.GET_HELP_DESC, base + "get", "protectionstones.get"));
+        helpMenu.add(new HelpEntry(PSL.GIVE_HELP, PSL.GIVE_HELP_DESC, base + "give", "protectionstones.give"));
+        helpMenu.add(new HelpEntry(PSL.COUNT_HELP, PSL.COUNT_HELP_DESC, base + "count", "protectionstones.count", "protectionstones.count.others"));
+        helpMenu.add(new HelpEntry(PSL.LIST_HELP, PSL.LIST_HELP_DESC, base + "list", "protectionstones.list", "protectionstones.list.others"));
+        helpMenu.add(new HelpEntry(PSL.NAME_HELP, PSL.NAME_HELP_DESC, base + "name", "protectionstones.name"));
+        helpMenu.add(new HelpEntry(PSL.MERGE_HELP, PSL.MERGE_HELP_DESC, base + "merge", "protectionstones.merge"));
+        helpMenu.add(new HelpEntry(PSL.SETPARENT_HELP, PSL.SETPARENT_HELP_DESC, base + "setparent", "protectionstones.setparent", "protectionstones.setparent.others"));
+        helpMenu.add(new HelpEntry(PSL.FLAG_HELP, PSL.FLAG_HELP_DESC, base + "flag", "protectionstones.flags"));
+        helpMenu.add(new HelpEntry(PSL.RENT_HELP, PSL.RENT_HELP_DESC, base + "rent", "protectionstones.rent"));
+        helpMenu.add(new HelpEntry(PSL.TAX_HELP, PSL.TAX_HELP_DESC, base + "tax", "protectionstones.tax"));
+        helpMenu.add(new HelpEntry(PSL.BUY_HELP, PSL.BUY_HELP_DESC, base + "buy", "protectionstones.buysell"));
+        helpMenu.add(new HelpEntry(PSL.SELL_HELP, PSL.SELL_HELP_DESC, base + "sell", "protectionstones.buysell"));
+        helpMenu.add(new HelpEntry(PSL.HOME_HELP, PSL.HOME_HELP_DESC, base + "home", "protectionstones.home"));
+        helpMenu.add(new HelpEntry(PSL.SETHOME_HELP, PSL.SETHOME_HELP_DESC, base + "sethome", "protectionstones.sethome"));
+        helpMenu.add(new HelpEntry(PSL.TP_HELP, PSL.TP_HELP_DESC, base + "tp", "protectionstones.tp"));
+        helpMenu.add(new HelpEntry(PSL.VISIBILITY_HIDE_HELP, PSL.VISIBILITY_HIDE_HELP_DESC, base + "hide", "protectionstones.hide"));
+        helpMenu.add(new HelpEntry(PSL.VISIBILITY_UNHIDE_HELP, PSL.VISIBILITY_UNHIDE_HELP_DESC, base + "unhide", "protectionstones.unhide"));
+        helpMenu.add(new HelpEntry(PSL.TOGGLE_HELP, PSL.TOGGLE_HELP_DESC, base + "toggle", "protectionstones.toggle"));
+        helpMenu.add(new HelpEntry(PSL.VIEW_HELP, PSL.VIEW_HELP_DESC, base + "view", "protectionstones.view"));
+        helpMenu.add(new HelpEntry(PSL.UNCLAIM_HELP, PSL.UNCLAIM_HELP_DESC, base + "unclaim", "protectionstones.unclaim"));
+        helpMenu.add(new HelpEntry(PSL.PRIORITY_HELP, PSL.PRIORITY_HELP_DESC, base + "priority", "protectionstones.priority"));
+        helpMenu.add(new HelpEntry(PSL.REGION_HELP, PSL.REGION_HELP_DESC, base + "region", "protectionstones.region"));
+        helpMenu.add(new HelpEntry(PSL.ADMIN_HELP, PSL.ADMIN_HELP_DESC, base + "admin", "protectionstones.admin"));
+        helpMenu.add(new HelpEntry(PSL.RELOAD_HELP, PSL.RELOAD_HELP_DESC, base + "reload", "protectionstones.admin"));
     }
 
     @Override
@@ -109,25 +116,15 @@ public class ArgHelp implements PSCommandArg {
             page = Integer.parseInt(args[1]) - 1;
         }
 
-        List<TextComponent> entries = new ArrayList<>();
+        List<Component> entries = new ArrayList<>();
         for (HelpEntry he : helpMenu) {
-            // ignore blank lines
-            if (he.msg.getText().equals("")) {
-                continue;
-            }
-            // check player permissions
-            for (String perm : he.permission) {
-                if (p.hasPermission(perm)) {
-                    entries.add(he.msg);
-                    break;
-                }
-            }
+            if (he.visibleTo(p)) entries.add(he.msg);
         }
 
-        TextGUI.displayGUI(p, PSL.HELP.msg(), "/" + ProtectionStones.getInstance().getConfigOptions().base_command + " help %page%", page, GUI_SIZE, entries, false);
+        TextGUI.displayAdventureGUI(p, PSL.HELP.render(java.util.Map.of()), "/" + ProtectionStones.getInstance().getConfigOptions().base_command + " help %page%", page, GUI_SIZE, entries, false);
 
         if (page >= 0 && page * GUI_SIZE + GUI_SIZE < entries.size()) {
-            PSL.msg(p, PSL.HELP_NEXT.msg().replace("%page%", page + 2 + ""));
+            PSL.HELP_NEXT.sendRendered(p, java.util.Map.of("%page%", page + 2 + ""));
         }
 
         return true;
@@ -138,10 +135,4 @@ public class ArgHelp implements PSCommandArg {
         return null;
     }
 
-    private static TextComponent sendWithPerm(String msg, String desc, String cmd) {
-        TextComponent m = new TextComponent(msg);
-        m.setClickEvent(new ClickEvent(ClickEvent.Action.SUGGEST_COMMAND, cmd));
-        m.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, new ComponentBuilder(desc).create()));
-        return m;
-    }
 }

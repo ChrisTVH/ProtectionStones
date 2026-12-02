@@ -21,10 +21,9 @@ import com.sk89q.worldguard.protection.regions.ProtectedRegion;
 import dev.espi.protectionstones.*;
 import dev.espi.protectionstones.utils.MiscUtil;
 import dev.espi.protectionstones.utils.WGUtils;
-import net.md_5.bungee.api.chat.*;
+import net.kyori.adventure.text.Component;
 import org.apache.commons.lang3.StringUtils;
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.util.StringUtil;
@@ -56,40 +55,30 @@ public class ArgFlag implements PSCommandArg {
     }
 
     private static final int GUI_SIZE = 18;
-    private static final List<String> FLAG_GROUPS = FlagHandler.FLAG_GROUPS;
-    private static final int[] REGION_GROUP_KERNING_LENGTHS = {2, 17, 14, 26, 23};
-
-    private String getDots(int num) {
-        StringBuilder str = new StringBuilder(" " + ChatColor.DARK_GRAY);
-        for (int i = 0; i < num; i++) str.append(".");
-        return str.toString();
-    }
-
     // flag gui that has ability to use pages
     private boolean openFlagGUI(Player p, PSRegion r, int page) {
         List<String> allowedFlags = new ArrayList<>(r.getTypeOptions().allowedFlags.keySet());
 
         // ensure the page is valid and in range
         if (page < 0 || (page * GUI_SIZE) > allowedFlags.size()) {
-            PSL.msg(p, PSL.PAGE_DOES_NOT_EXIST.msg());
+            PSL.PAGE_DOES_NOT_EXIST.sendRendered(p, Map.of());
             return true;
         }
 
         // add blank space if gui not long enough
         for (int i = 0; i < (GUI_SIZE * page + GUI_SIZE) - (Math.min(allowedFlags.size(), GUI_SIZE * page + GUI_SIZE) - GUI_SIZE * page); i++) {
-            PSL.msg(p, ChatColor.WHITE + "");
+            p.sendMessage(Component.empty());
         }
 
-        PSL.msg(p, PSL.FLAG_GUI_HEADER.msg());
+        PSL.FLAG_GUI_HEADER.sendRendered(p, Map.of());
 
         // send actual flags
         for (int i = GUI_SIZE * page; i < Math.min(allowedFlags.size(), GUI_SIZE * page + GUI_SIZE); i++) {
             if (i >= allowedFlags.size()) {
-                PSL.msg(p, ChatColor.WHITE + "");
+                p.sendMessage(Component.empty());
             } else {
                 String flag = allowedFlags.get(i);
                 List<String> currentFlagGroups = r.getTypeOptions().allowedFlags.get(flag);
-                TextComponent flagLine = new TextComponent();
 
                 // calculate flag command
                 String suggestedCommand = "/" + ProtectionStones.getInstance().getConfigOptions().base_command + " flag ";
@@ -117,111 +106,18 @@ public class ArgFlag implements PSCommandArg {
                     fValue = ((String) fValue).replace("§", "&");
                 }
 
-                // add line based on flag type
-                boolean isGroupValueAll = groupfValue.equalsIgnoreCase("all") || groupfValue.isEmpty();
-                if (f instanceof StateFlag) { // allow/deny
-
-                    TextComponent allow = new TextComponent((fValue == StateFlag.State.ALLOW ? ChatColor.WHITE : ChatColor.DARK_GRAY) + "Allow"),
-                            deny = new TextComponent((fValue == StateFlag.State.DENY ? ChatColor.WHITE : ChatColor.DARK_GRAY) + "Deny");
-
-                    allow.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, new ComponentBuilder(PSL.FLAG_GUI_HOVER_SET.msg()).create()));
-                    deny.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, new ComponentBuilder(PSL.FLAG_GUI_HOVER_SET.msg()).create()));
-
-                    if (fValue == StateFlag.State.ALLOW) {
-                        allow.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, suggestedCommand + flagGroup + page + ":" + flag + " none"));
-                        deny.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, suggestedCommand + flagGroup + page + ":" + flag + " deny"));
-                    } else if (fValue == StateFlag.State.DENY) {
-                        allow.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, suggestedCommand + flagGroup + page + ":" + flag + " allow"));
-                        deny.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, suggestedCommand + flagGroup + page + ":" + flag + " none"));
-                    } else {
-                        allow.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, suggestedCommand + flagGroup + page + ":" + flag + " allow"));
-                        deny.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, suggestedCommand + flagGroup + page + ":" + flag + " deny"));
-                    }
-
-
-                    flagLine.addExtra(allow);
-                    flagLine.addExtra(" ");
-                    flagLine.addExtra(deny);
-                    flagLine.addExtra(getDots(5));
-                } else if (f instanceof BooleanFlag) { // true/false
-                    TextComponent allow = new TextComponent((fValue == Boolean.TRUE ? ChatColor.WHITE : ChatColor.DARK_GRAY) + "True"),
-                            deny = new TextComponent((fValue == Boolean.FALSE ? ChatColor.WHITE : ChatColor.DARK_GRAY) + "False");
-
-                    allow.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, new ComponentBuilder(PSL.FLAG_GUI_HOVER_SET.msg()).create()));
-                    deny.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, new ComponentBuilder(PSL.FLAG_GUI_HOVER_SET.msg()).create()));
-                    if (fValue == Boolean.TRUE) {
-                        allow.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, suggestedCommand + flagGroup + page + ":" + flag + " none"));
-                        deny.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, suggestedCommand + flagGroup + page + ":" + flag + " false"));
-                    } else if (fValue == Boolean.FALSE) {
-                        allow.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, suggestedCommand + flagGroup + page + ":" + flag + " true"));
-                        deny.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, suggestedCommand + flagGroup + page + ":" + flag + " none"));
-                    } else {
-                        allow.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, suggestedCommand + flagGroup + page + ":" + flag + " true"));
-                        deny.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, suggestedCommand + flagGroup + page + ":" + flag + " false"));
-                    }
-
-                    flagLine.addExtra(allow);
-                    flagLine.addExtra(" ");
-                    flagLine.addExtra(deny);
-                    flagLine.addExtra(getDots(5));
-                } else { // text
-                    TextComponent edit = new TextComponent(ChatColor.DARK_GRAY + "Edit");
-                    edit.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, new ComponentBuilder(PSL.FLAG_GUI_HOVER_SET_TEXT.msg()
-                            .replace("%value%", fValue == null ? "none" : fValue.toString())).create()));
-                    edit.setClickEvent(new ClickEvent(ClickEvent.Action.SUGGEST_COMMAND, suggestedCommand + flagGroup + flag + " "));
-                    flagLine.addExtra(edit);
-                    flagLine.addExtra(getDots(22));
-                }
-
-                // put group it applies to
-                TextComponent groupChange = new TextComponent(ChatColor.DARK_GRAY + " [ " + ChatColor.WHITE + groupfValue + ChatColor.DARK_GRAY + " ]");
-
-                String nextGroup;
-                if (currentFlagGroups.contains(groupfValue)) { // if the current flag group is an allowed flag group
-                    nextGroup = currentFlagGroups.get((currentFlagGroups.indexOf(groupfValue) + 1) % currentFlagGroups.size());
-                } else { // otherwise, just take the first allowed flag group
-                    nextGroup = currentFlagGroups.get(0);
-                }
-
-                // set hover and click task for flag group
-                // HACK: Prevent pvp flag group from being changed when set to "all" to prevent exploit
-                boolean isPvpExploitCase = flag.equalsIgnoreCase("pvp") && isGroupValueAll;
-                if (isPvpExploitCase) {
-                    BaseComponent[] hover = new ComponentBuilder(PSL.FLAG_PREVENT_EXPLOIT_HOVER.msg()).create();
-                    groupChange.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, hover));
-                } else if (!nextGroup.equals(groupfValue)) {
-                    BaseComponent[] hover = fValue == null
-                            ? new ComponentBuilder(PSL.FLAG_GUI_HOVER_CHANGE_GROUP_NULL.msg()).create()
-                            : new ComponentBuilder(PSL.FLAG_GUI_HOVER_CHANGE_GROUP.msg().replace("%group%", nextGroup)).create();
-                    groupChange.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, hover));
-                    groupChange.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, suggestedCommand + "-g " + nextGroup + " " + page + ":" + flag + " " + fValue));
-                }
-
-                flagLine.addExtra(groupChange);
-                // send message
-                flagLine.addExtra(getDots(40 - REGION_GROUP_KERNING_LENGTHS[FLAG_GROUPS.indexOf(groupfValue)]) + ChatColor.AQUA + " " + flag);
-
-                p.spigot().sendMessage(flagLine);
+                FlagGui.Kind kind = f instanceof StateFlag ? FlagGui.Kind.STATE
+                        : f instanceof BooleanFlag ? FlagGui.Kind.BOOLEAN : FlagGui.Kind.TEXT;
+                String selected = fValue == StateFlag.State.ALLOW ? "allow"
+                        : fValue == StateFlag.State.DENY ? "deny"
+                        : fValue == Boolean.TRUE ? "true" : fValue == Boolean.FALSE ? "false" : "";
+                p.sendMessage(FlagGui.line(new FlagGui.Entry(flag, fValue == null ? null : fValue.toString(),
+                        groupfValue, currentFlagGroups, kind, selected, suggestedCommand, flagGroup, page)));
             }
         }
 
-        // create footer
-        TextComponent backPage = new TextComponent(ChatColor.AQUA + " <<"), nextPage = new TextComponent(ChatColor.AQUA + ">> ");
-        backPage.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, new ComponentBuilder(PSL.GO_BACK_PAGE.msg()).create()));
-        nextPage.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, new ComponentBuilder(PSL.GO_NEXT_PAGE.msg()).create()));
-        backPage.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/" + ProtectionStones.getInstance().getConfigOptions().base_command + " flag " + (page - 1)));
-        nextPage.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/" + ProtectionStones.getInstance().getConfigOptions().base_command + " flag " + (page + 1)));
-
-        TextComponent footer = new TextComponent(ChatColor.DARK_GRAY + "" + ChatColor.STRIKETHROUGH + "=====" + ChatColor.RESET);
-        // add back page button if the page isn't 0
-        if (page != 0) footer.addExtra(backPage);
-        // add page number
-        footer.addExtra(new TextComponent(ChatColor.WHITE + " " + (page + 1) + " "));
-        // add forward page button if the page isn't last
-        if (page * GUI_SIZE + GUI_SIZE < r.getTypeOptions().allowedFlags.size()) footer.addExtra(nextPage);
-        footer.addExtra(ChatColor.DARK_GRAY + "" + ChatColor.STRIKETHROUGH + "=====");
-
-        p.spigot().sendMessage(footer);
+        p.sendMessage(FlagGui.footer("/" + ProtectionStones.getInstance().getConfigOptions().base_command + " flag ",
+                page, page * GUI_SIZE + GUI_SIZE < r.getTypeOptions().allowedFlags.size()));
         return true;
     }
 
@@ -231,15 +127,15 @@ public class ArgFlag implements PSCommandArg {
         PSRegion r = PSRegion.fromLocationGroup(p.getLocation());
 
         if (!p.hasPermission("protectionstones.flags")) {
-            PSL.msg(p, PSL.NO_PERMISSION_FLAGS.msg());
+            PSL.NO_PERMISSION_FLAGS.sendRendered(p, Map.of());
             return true;
         }
         if (r == null) {
-            PSL.msg(p, PSL.NOT_IN_REGION.msg());
+            PSL.NOT_IN_REGION.sendRendered(p, java.util.Map.of());
             return true;
         }
         if (WGUtils.hasNoAccess(r.getWGRegion(), p, WorldGuardPlugin.inst().wrapPlayer(p), false)) {
-            PSL.msg(p, PSL.NO_ACCESS.msg());
+            PSL.NO_ACCESS.sendRendered(p, Map.of());
             return true;
         }
 
@@ -252,12 +148,12 @@ public class ArgFlag implements PSCommandArg {
                 return openFlagGUI(p, r, Integer.parseInt(args[1]));
             }
 
-            PSL.msg(p, PSL.FLAG_HELP.msg());
+            PSL.FLAG_HELP.sendRendered(p, Map.of());
             return true;
         }
 
         if (args.length < 3) {
-            PSL.msg(p, PSL.FLAG_HELP.msg());
+            PSL.FLAG_HELP.sendRendered(p, Map.of());
             return true;
         }
 
@@ -284,10 +180,10 @@ public class ArgFlag implements PSCommandArg {
                     Bukkit.dispatchCommand(p, ProtectionStones.getInstance().getConfigOptions().base_command + " flag " + gui);
                 }
             } else {
-                PSL.msg(p, PSL.NO_PERMISSION_PER_FLAG.msg());
+                PSL.NO_PERMISSION_PER_FLAG.sendRendered(p, Map.of());
             }
         } catch (ArrayIndexOutOfBoundsException e) {
-            PSL.msg(p, PSL.FLAG_HELP.msg());
+            PSL.FLAG_HELP.sendRendered(p, Map.of());
         }
         return true;
     }
@@ -372,7 +268,7 @@ public class ArgFlag implements PSCommandArg {
                     region.setFlag(flag.getRegionGroupFlag(), null);
                 }
 
-                PSL.msg(p, PSL.FLAG_SET.msg().replace("%flag%", flagName));
+                PSL.FLAG_SET.sendRendered(p, Map.of("%flag%", flagName));
 
             } else if (value.equalsIgnoreCase("null") || value.equalsIgnoreCase("none")) { // null flag (remove)
 
@@ -380,7 +276,7 @@ public class ArgFlag implements PSCommandArg {
                 // the default is that nonmembers can be killed, but members cannot.
                 boolean isGroupValueAll = groupValue.equalsIgnoreCase("all") || groupValue.isEmpty();
                 if (r.getTypeOptions().regionFlags.get(flag) != null && isGroupValueAll && flagName.equalsIgnoreCase("pvp")) {
-                    PSL.msg(p, PSL.FLAG_PREVENT_EXPLOIT.msg());
+                    PSL.FLAG_PREVENT_EXPLOIT.sendRendered(p, Map.of());
                     return;
                 }
 
@@ -390,7 +286,7 @@ public class ArgFlag implements PSCommandArg {
                     region.setFlag(flag.getRegionGroupFlag(), null);
                 }
 
-                PSL.msg(p, PSL.FLAG_SET.msg().replace("%flag%", flagName));
+                PSL.FLAG_SET.sendRendered(p, Map.of("%flag%", flagName));
 
             } else { // custom set flag using WG internal
                 FlagContext fc = FlagContext.create().setInput(value).build();
@@ -398,12 +294,12 @@ public class ArgFlag implements PSCommandArg {
                 if (!groupValue.equals("") && flag.getRegionGroupFlag() != null) {
                     region.setFlag(flag.getRegionGroupFlag(), flag.getRegionGroupFlag().detectValue(groupValue));
                 }
-                PSL.msg(p, PSL.FLAG_SET.msg().replace("%flag%", flagName));
+                PSL.FLAG_SET.sendRendered(p, Map.of("%flag%", flagName));
             }
 
         } catch (InvalidFlagFormat invalidFlagFormat) {
             //invalidFlagFormat.printStackTrace();
-            PSL.msg(p, PSL.FLAG_NOT_SET.msg().replace("%flag%", flagName));
+            PSL.FLAG_NOT_SET.sendRendered(p, Map.of("%flag%", flagName));
         }
     }
 

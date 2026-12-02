@@ -17,11 +17,7 @@ package dev.espi.protectionstones.commands;
 
 import dev.espi.protectionstones.*;
 import dev.espi.protectionstones.utils.TextGUI;
-import net.md_5.bungee.api.chat.ClickEvent;
-import net.md_5.bungee.api.chat.ComponentBuilder;
-import net.md_5.bungee.api.chat.HoverEvent;
-import net.md_5.bungee.api.chat.TextComponent;
-import org.bukkit.ChatColor;
+import net.kyori.adventure.text.Component;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
@@ -61,14 +57,14 @@ public class ArgUnclaim implements PSCommandArg {
 
 
         if (!p.hasPermission("protectionstones.unclaim")) {
-            PSL.msg(p, PSL.NO_PERMISSION_UNCLAIM.msg());
+            PSL.NO_PERMISSION_UNCLAIM.sendRendered(p, java.util.Map.of());
             return true;
         }
 
         if (args.length >= 2) { // /ps unclaim [list|region-id] (unclaim remote region)
 
             if (!p.hasPermission("protectionstones.unclaim.remote")) {
-                PSL.msg(p, PSL.NO_PERMISSION_UNCLAIM_REMOTE.msg());
+                PSL.NO_PERMISSION_UNCLAIM_REMOTE.sendRendered(p, java.util.Map.of());
                 return true;
             }
 
@@ -84,13 +80,13 @@ public class ArgUnclaim implements PSCommandArg {
                     if (psr.getId().equalsIgnoreCase(args[1])) {
                         // cannot break region being rented (prevents splitting merged regions, and breaking as tenant owner)
                         if (psr.getRentStage() == PSRegion.RentStage.RENTING && !p.hasPermission("protectionstones.superowner")) {
-                            PSL.msg(p, PSL.RENT_CANNOT_BREAK_WHILE_RENTING.msg());
+                            PSL.RENT_CANNOT_BREAK_WHILE_RENTING.sendRendered(p, java.util.Map.of());
                             return false;
                         }
                         return unclaimBlock(psr, p);
                     }
                 }
-                PSL.msg(p, PSL.REGION_DOES_NOT_EXIST.msg());
+                PSL.REGION_DOES_NOT_EXIST.sendRendered(p, java.util.Map.of());
             }
 
             return true;
@@ -98,18 +94,18 @@ public class ArgUnclaim implements PSCommandArg {
             PSRegion r = PSRegion.fromLocationGroupUnsafe(p.getLocation()); // allow unclaiming unconfigured regions
 
             if (r == null) {
-                PSL.msg(p, PSL.NOT_IN_REGION.msg());
+                PSL.NOT_IN_REGION.sendRendered(p, java.util.Map.of());
                 return true;
             }
 
             if (!r.isOwner(p.getUniqueId()) && !p.hasPermission("protectionstones.superowner")) {
-                PSL.msg(p, PSL.NO_REGION_PERMISSION.msg());
+                PSL.NO_REGION_PERMISSION.sendRendered(p, java.util.Map.of());
                 return true;
             }
 
             // cannot break region being rented (prevents splitting merged regions, and breaking as tenant owner)
             if (r.getRentStage() == PSRegion.RentStage.RENTING && !p.hasPermission("protectionstones.superowner")) {
-                PSL.msg(p, PSL.RENT_CANNOT_BREAK_WHILE_RENTING.msg());
+                PSL.RENT_CANNOT_BREAK_WHILE_RENTING.sendRendered(p, java.util.Map.of());
                 return true;
             }
             return unclaimBlock(r, p);
@@ -132,20 +128,11 @@ public class ArgUnclaim implements PSCommandArg {
     }
 
     private void displayPSRegions(CommandSender s, List<PSRegion> regions, int page) {
-        List<TextComponent> entries = new ArrayList<>();
+        List<Component> entries = new ArrayList<>();
         for (PSRegion rs : regions) {
-            String msg;
-            if (rs.getName() == null) {
-                msg = ChatColor.GRAY + "> " + ChatColor.AQUA + rs.getId();
-            } else {
-                msg = ChatColor.GRAY + "> " + ChatColor.AQUA + rs.getName() + " (" + rs.getId() + ")";
-            }
-            TextComponent tc = new TextComponent(ChatColor.AQUA + " [-] " + msg);
-            tc.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, new ComponentBuilder("Click to unclaim " + rs.getId()).create()));
-            tc.setClickEvent(new ClickEvent(ClickEvent.Action.SUGGEST_COMMAND, "/" + ProtectionStones.getInstance().getConfigOptions().base_command + " unclaim " + rs.getId()));
-            entries.add(tc);
+            entries.add(RegionMenuEntry.unclaim(rs.getId(), rs.getName(), ProtectionStones.getInstance().getConfigOptions().base_command));
         }
-        TextGUI.displayGUI(s, PSL.UNCLAIM_HEADER.msg(), "/" + ProtectionStones.getInstance().getConfigOptions().base_command + " unclaim list %page%", page, 17, entries, true);
+        TextGUI.displayAdventureGUI(s, PSL.UNCLAIM_HEADER.render(java.util.Map.of()), "/" + ProtectionStones.getInstance().getConfigOptions().base_command + " unclaim list %page%", page, 17, entries, true);
     }
 
     private boolean unclaimBlock(PSRegion r, Player p) {
@@ -166,10 +153,10 @@ public class ArgUnclaim implements PSCommandArg {
                 if (!p.getInventory().addItem(item).isEmpty()) {
                     // method will return not empty if item couldn't be added
                     if (ProtectionStones.getInstance().getConfigOptions().dropItemWhenInventoryFull) {
-                        PSL.msg(p, PSL.NO_ROOM_DROPPING_ON_FLOOR.msg());
+                        PSL.NO_ROOM_DROPPING_ON_FLOOR.sendRendered(p, java.util.Map.of());
                         p.getWorld().dropItem(p.getLocation(), item);
                     } else {
-                        PSL.msg(p, PSL.NO_ROOM_IN_INVENTORY.msg());
+                        PSL.NO_ROOM_IN_INVENTORY.sendRendered(p, java.util.Map.of());
                         return true;
                     }
                 }
@@ -179,12 +166,12 @@ public class ArgUnclaim implements PSCommandArg {
         // check if removing the region and firing region remove event blocked it
         if (!r.deleteRegion(true, p)) {
             if (!ProtectionStones.getInstance().getConfigOptions().allowMergingHoles) { // side case if the removing creates a hole and those are prevented
-                PSL.msg(p, PSL.DELETE_REGION_PREVENTED_NO_HOLES.msg());
+                PSL.DELETE_REGION_PREVENTED_NO_HOLES.sendRendered(p, java.util.Map.of());
             }
             return true;
         }
 
-        PSL.msg(p, PSL.NO_LONGER_PROTECTED.msg());
+        PSL.NO_LONGER_PROTECTED.sendRendered(p, java.util.Map.of());
 
         return true;
     }

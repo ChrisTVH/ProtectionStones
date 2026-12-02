@@ -21,7 +21,7 @@ import com.sk89q.worldguard.protection.regions.ProtectedRegion;
 import dev.espi.protectionstones.*;
 import dev.espi.protectionstones.utils.WGUtils;
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.World;
 import org.bukkit.command.CommandSender;
 
@@ -31,7 +31,7 @@ import java.util.List;
 
 class ArgAdminRecreate {
     static boolean argumentAdminRecreate(CommandSender s, String[] args) {
-        s.sendMessage(ChatColor.YELLOW + "Recreating...");
+        AdminText.send(s, "Recreating...", NamedTextColor.YELLOW);
 
         HashMap<World, RegionManager> m = WGUtils.getAllRegionManagers();
         for (World w : m.keySet()) {
@@ -62,7 +62,7 @@ class ArgAdminRecreate {
             }
         }
 
-        s.sendMessage(ChatColor.YELLOW + "Done.");
+        AdminText.send(s, "Done.", NamedTextColor.YELLOW);
         return true;
     }
 }

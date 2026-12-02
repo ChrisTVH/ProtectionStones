@@ -73,40 +73,38 @@ public class ArgCount implements PSCommandArg {
 
             if (args.length == 1) {
                 if (!p.hasPermission("protectionstones.count")) {
-                    PSL.msg(p, PSL.NO_PERMISSION_COUNT.msg());
+                    PSL.NO_PERMISSION_COUNT.sendRendered(p, java.util.Map.of());
                     return;
                 }
 
                 count = countRegionsOfPlayer(p.getUniqueId(), p.getWorld());
-                PSL.msg(p, PSL.PERSONAL_REGION_COUNT.msg().replace("%num%", "" + count[0]));
+                PSL.PERSONAL_REGION_COUNT.sendRendered(p, Map.of("%num%", "" + count[0]));
                 if (count[1] != 0) {
-                    PSL.msg(p, PSL.PERSONAL_REGION_COUNT_MERGED.msg().replace("%num%", ""+count[1]));
+                    PSL.PERSONAL_REGION_COUNT_MERGED.sendRendered(p, Map.of("%num%", "" + count[1]));
                 }
 
             } else if (args.length == 2) {
 
                 if (!p.hasPermission("protectionstones.count.others")) {
-                    PSL.msg(p, PSL.NO_PERMISSION_COUNT_OTHERS.msg());
+                    PSL.NO_PERMISSION_COUNT_OTHERS.sendRendered(p, java.util.Map.of());
                     return;
                 }
                 if (!UUIDCache.containsName(args[1])) {
-                    PSL.msg(p, PSL.PLAYER_NOT_FOUND.msg());
+                    PSL.PLAYER_NOT_FOUND.sendRendered(p, java.util.Map.of());
                     return;
                 }
 
                 UUID countUuid = UUIDCache.getUUIDFromName(args[1]);
                 count = countRegionsOfPlayer(countUuid, p.getWorld());
 
-                PSL.msg(p, PSL.OTHER_REGION_COUNT.msg()
-                        .replace("%player%", UUIDCache.getNameFromUUID(countUuid))
-                        .replace("%num%", "" + count[0]));
+                PSL.OTHER_REGION_COUNT.sendRendered(p, Map.of("%player%", UUIDCache.getNameFromUUID(countUuid),
+                        "%num%", "" + count[0]));
                 if (count[1] != 0) {
-                    PSL.msg(p, PSL.OTHER_REGION_COUNT_MERGED.msg()
-                            .replace("%player%", UUIDCache.getNameFromUUID(countUuid))
-                            .replace("%num%", "" + count[1]));
+                    PSL.OTHER_REGION_COUNT_MERGED.sendRendered(p, Map.of("%player%", UUIDCache.getNameFromUUID(countUuid),
+                            "%num%", "" + count[1]));
                 }
             } else {
-                PSL.msg(p, PSL.COUNT_HELP.msg());
+                PSL.COUNT_HELP.sendRendered(p, java.util.Map.of());
             }
         });
         return true;

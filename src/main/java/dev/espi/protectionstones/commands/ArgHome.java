@@ -19,12 +19,8 @@ import dev.espi.protectionstones.*;
 import dev.espi.protectionstones.utils.ChatUtil;
 import dev.espi.protectionstones.utils.MiscUtil;
 import dev.espi.protectionstones.utils.TextGUI;
-import net.md_5.bungee.api.chat.ClickEvent;
-import net.md_5.bungee.api.chat.ComponentBuilder;
-import net.md_5.bungee.api.chat.HoverEvent;
-import net.md_5.bungee.api.chat.TextComponent;
+import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.util.StringUtil;
@@ -93,28 +89,15 @@ public class ArgHome implements PSCommandArg {
     private static final int GUI_SIZE = 17;
 
     private void openHomeGUI(PSPlayer psp, List<PSRegion> homes, int page) {
-        List<TextComponent> entries = new ArrayList<>();
+        List<Component> entries = new ArrayList<>();
         for (PSRegion r : homes) {
-            String msg;
-            if (r.getName() == null) {
-                msg = ChatColor.GRAY + "> " + ChatColor.AQUA + r.getId();
-            } else {
-                msg = ChatColor.GRAY + "> " + ChatColor.AQUA + r.getName() + " (" + r.getId() + ")";
-            }
-            TextComponent tc = new TextComponent(msg);
-            tc.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, new ComponentBuilder(PSL.HOME_CLICK_TO_TP.msg()).create()));
-            if (r.getName() == null) {
-                tc.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/" + ProtectionStones.getInstance().getConfigOptions().base_command + " home " + r.getId()));
-            } else {
-                tc.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/" + ProtectionStones.getInstance().getConfigOptions().base_command + " home " + r.getName()));
-            }
-            entries.add(tc);
+            entries.add(RegionMenuEntry.home(r.getId(), r.getName(), ProtectionStones.getInstance().getConfigOptions().base_command));
         }
 
-        TextGUI.displayGUI(psp.getPlayer(), PSL.HOME_HEADER.msg(), "/" + ProtectionStones.getInstance().getConfigOptions().base_command + " home -p %page%", page, GUI_SIZE, entries, true);
+        TextGUI.displayAdventureGUI(psp.getPlayer(), PSL.HOME_HEADER.render(Map.of()), "/" + ProtectionStones.getInstance().getConfigOptions().base_command + " home -p %page%", page, GUI_SIZE, entries, true);
 
         if (page * GUI_SIZE + GUI_SIZE < entries.size())
-            PSL.msg(psp, PSL.HOME_NEXT.msg().replace("%page%", page + 2 + ""));
+            PSL.HOME_NEXT.sendRendered(psp.getPlayer(), Map.of("%page%", page + 2 + ""));
     }
 
     @Override
@@ -123,10 +106,10 @@ public class ArgHome implements PSCommandArg {
 
         // prelim checks
         if (!p.hasPermission("protectionstones.home"))
-            return PSL.msg(p, PSL.NO_PERMISSION_HOME.msg());
+            return PSL.NO_PERMISSION_HOME.sendRendered(p, Map.of());
 
         if (args.length != 2 && args.length != 1)
-            return PSL.msg(p, PSL.HOME_HELP.msg());
+            return PSL.HOME_HELP.sendRendered(p, Map.of());
 
         Bukkit.getScheduler().runTaskAsynchronously(ProtectionStones.getInstance(), () -> {
             PSPlayer psp = PSPlayer.fromPlayer(p);
@@ -148,7 +131,7 @@ public class ArgHome implements PSCommandArg {
                         .collect(Collectors.toList());
 
                 if (regions.isEmpty()) {
-                    PSL.msg(s, PSL.REGION_DOES_NOT_EXIST.msg());
+                    PSL.REGION_DOES_NOT_EXIST.sendRendered(s, java.util.Map.of());
                     return;
                 }
 

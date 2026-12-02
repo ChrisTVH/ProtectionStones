@@ -22,7 +22,6 @@ import dev.espi.protectionstones.ProtectionStones;
 import net.md_5.bungee.api.chat.ClickEvent;
 import net.md_5.bungee.api.chat.ComponentBuilder;
 import net.md_5.bungee.api.chat.HoverEvent;
-import net.md_5.bungee.api.chat.TextComponent;
 import net.milkbowl.vault.economy.EconomyResponse;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
@@ -55,7 +54,7 @@ public class ArgGet implements PSCommandArg {
     }
 
     private boolean openGetGUI(Player p) {
-        PSL.msg(p, PSL.GET_HEADER.msg());
+        PSL.GET_HEADER.sendRendered(p, Map.of());
         for (PSProtectBlock b : ProtectionStones.getInstance().getConfiguredBlocks()) {
             if ((!b.permission.equals("") && !p.hasPermission(b.permission)) || (b.preventPsGet && !p.hasPermission("protectionstones.admin"))) {
                 continue; // no permission
@@ -63,24 +62,13 @@ public class ArgGet implements PSCommandArg {
 
             String price = new DecimalFormat("#.##").format(b.price);
 
-            TextComponent tc = new TextComponent(PSL.GET_GUI_BLOCK.msg()
-                    .replace("%alias%", b.alias)
-                    .replace("%price%", price)
-                    .replace("%description%", b.description)
-                    .replace("%xradius%", ""+b.xRadius)
-                    .replace("%yradius%", ""+b.yRadius)
-                    .replace("%zradius%", ""+b.zRadius));
-
-            tc.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, new ComponentBuilder(PSL.GET_GUI_HOVER.msg()
-                    .replace("%alias%", b.alias)
-                    .replace("%price%", price)
-                    .replace("%description%", b.description)
-                    .replace("%xradius%", ""+b.xRadius)
-                    .replace("%yradius%", ""+b.yRadius)
-                    .replace("%zradius%", ""+b.zRadius)).create()));
-            tc.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/" + ProtectionStones.getInstance().getConfigOptions().base_command + " get " + b.alias));
-
-            p.spigot().sendMessage(tc);
+            Map<String, String> values = Map.of("%alias%", b.alias, "%price%", price,
+                    "%description%", b.description, "%xradius%", "" + b.xRadius,
+                    "%yradius%", "" + b.yRadius, "%zradius%", "" + b.zRadius);
+            p.sendMessage(PSL.GET_GUI_BLOCK.render(values)
+                    .hoverEvent(PSL.GET_GUI_HOVER.render(values))
+                    .clickEvent(net.kyori.adventure.text.event.ClickEvent.runCommand(
+                            "/" + ProtectionStones.getInstance().getConfigOptions().base_command + " get " + b.alias)));
         }
         return true;
     }
@@ -90,30 +78,30 @@ public class ArgGet implements PSCommandArg {
         Player p = (Player) s;
         PSPlayer psp = PSPlayer.fromPlayer(p);
         if (!p.hasPermission("protectionstones.get"))
-            return PSL.msg(p, PSL.NO_PERMISSION_GET.msg());
+            return PSL.NO_PERMISSION_GET.sendRendered(p, Map.of());
 
         // /ps get (for GUI)
         if (args.length == 1) return openGetGUI(p);
 
         if (args.length != 2)
-            return PSL.msg(p, PSL.GET_HELP.msg());
+            return PSL.GET_HELP.sendRendered(p, java.util.Map.of());
 
         // check if argument is valid block
         PSProtectBlock cp = ProtectionStones.getProtectBlockFromAlias(args[1]);
         if (cp == null)
-            return PSL.msg(p, PSL.INVALID_BLOCK.msg());
+            return PSL.INVALID_BLOCK.sendRendered(p, Map.of());
 
         // check for block permission (custom)
         if (!cp.permission.equals("") && !p.hasPermission(cp.permission))
-            return PSL.msg(p, PSL.GET_NO_PERMISSION_BLOCK.msg());
+            return PSL.GET_NO_PERMISSION_BLOCK.sendRendered(p, Map.of());
 
         // check if /ps get is disabled on this
         if (cp.preventPsGet && !p.hasPermission("protectionstones.admin"))
-            return PSL.msg(p, PSL.GET_NO_PERMISSION_BLOCK.msg());
+            return PSL.GET_NO_PERMISSION_BLOCK.sendRendered(p, Map.of());
 
         // check if player has enough money
         if (ProtectionStones.getInstance().isVaultSupportEnabled() && cp.price != 0 && !psp.hasAmount(cp.price))
-            return PSL.msg(p, PSL.NOT_ENOUGH_MONEY.msg().replace("%price%", String.format("%.2f", cp.price)));
+            return PSL.NOT_ENOUGH_MONEY.sendRendered(p, java.util.Map.of("%price%", String.format("%.2f", cp.price)));
 
         // debug message
         if (!ProtectionStones.getInstance().isVaultSupportEnabled() && cp.price != 0) {
@@ -124,28 +112,33 @@ public class ArgGet implements PSCommandArg {
         if (ProtectionStones.getInstance().isVaultSupportEnabled() && cp.price != 0) {
             EconomyResponse er = psp.withdrawBalance(cp.price);
             if (!er.transactionSuccess()) {
-                return PSL.msg(p, er.errorMessage);
+                return sendEconomyError(p, er.errorMessage);
             }
         }
 
         // check if item was able to be added (inventory not full)
         if (!p.getInventory().addItem(cp.createItem()).isEmpty()) {
             if (ProtectionStones.getInstance().getConfigOptions().dropItemWhenInventoryFull) { // drop on floor
-                PSL.msg(p, PSL.NO_ROOM_DROPPING_ON_FLOOR.msg());
+                PSL.NO_ROOM_DROPPING_ON_FLOOR.sendRendered(p, java.util.Map.of());
                 p.getWorld().dropItem(p.getLocation(), cp.createItem());
             } else { // cancel event
-                PSL.msg(p, PSL.NO_ROOM_IN_INVENTORY.msg());
+                PSL.NO_ROOM_IN_INVENTORY.sendRendered(p, java.util.Map.of());
                 if (ProtectionStones.getInstance().isVaultSupportEnabled()) {
                     EconomyResponse er = psp.depositBalance(cp.price);
                     if (!er.transactionSuccess()) {
-                        return PSL.msg(p, er.errorMessage);
+                        return sendEconomyError(p, er.errorMessage);
                     }
                 }
             }
             return true;
         }
 
-        return PSL.msg(p, PSL.GET_GOTTEN.msg());
+        return PSL.GET_GOTTEN.sendRendered(p, Map.of());
+    }
+
+    private static boolean sendEconomyError(Player player, String message) {
+        if (message != null && !message.isEmpty()) player.sendMessage(net.kyori.adventure.text.Component.text(message));
+        return true;
     }
 
     // tab completion

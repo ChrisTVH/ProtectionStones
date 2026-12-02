@@ -16,21 +16,58 @@
 package dev.espi.protectionstones;
 
 import dev.espi.protectionstones.commands.*;
-import org.bukkit.ChatColor;
-import org.bukkit.command.Command;
+import com.mojang.brigadier.Command;
+import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.tree.LiteralCommandNode;
+import io.papermc.paper.command.brigadier.Commands;
+import io.papermc.paper.command.brigadier.CommandSourceStack;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.ConsoleCommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.util.StringUtil;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
+import java.util.function.Supplier;
 
-public class PSCommand extends Command {
+public class PSCommand {
 
-    PSCommand(String name) {
-        super(name);
+    private final Supplier<List<PSCommandArg>> arguments;
+
+    public PSCommand() {
+        this(() -> ProtectionStones.getInstance().getCommandArguments());
+    }
+
+    PSCommand(Supplier<List<PSCommandArg>> arguments) {
+        this.arguments = arguments;
+    }
+
+    LiteralCommandNode<CommandSourceStack> createCommandNode(String literal) {
+        return Commands.literal(literal)
+                .executes(context -> {
+                    execute(context.getSource().getSender(), new String[0]);
+                    return Command.SINGLE_SUCCESS;
+                })
+                .then(Commands.argument("arguments", StringArgumentType.greedyString())
+                        .suggests((context, builder) -> {
+                            String alias = getInvokedAlias(context.getInput());
+                            String[] args = splitSuggestions(builder.getRemaining());
+                            int cursor = builder.getStart() + builder.getRemaining().length();
+                            int lastWordStart = builder.getInput().lastIndexOf(' ', cursor - 1) + 1;
+                            var wordBuilder = builder.createOffset(lastWordStart);
+                            for (String suggestion : suggest(context.getSource().getSender(), alias, args)) {
+                                wordBuilder.suggest(suggestion);
+                            }
+                            return wordBuilder.buildFuture();
+                        })
+                        .executes(context -> {
+                            execute(context.getSource().getSender(),
+                                    splitArguments(StringArgumentType.getString(context, "arguments")));
+                            return Command.SINGLE_SUCCESS;
+                        }))
+                .build();
     }
 
     static void addDefaultArguments() {
@@ -63,11 +100,10 @@ public class PSCommand extends Command {
         ProtectionStones.getInstance().addCommandArgument(new ArgHelp());
     }
 
-    @Override
-    public List<String> tabComplete(CommandSender sender, String alias, String[] args) {
+    Collection<String> suggest(CommandSender sender, String alias, String[] args) {
         if (args.length == 1) {
             List<String> l = new ArrayList<>();
-            for (PSCommandArg ps : ProtectionStones.getInstance().getCommandArguments()) {
+            for (PSCommandArg ps : arguments.get()) {
                 boolean hasPerm = false;
                 if (ps.getPermissionsToExecute() == null) {
                     hasPerm = true;
@@ -83,28 +119,28 @@ public class PSCommand extends Command {
             }
             return StringUtil.copyPartialMatches(args[0], l, new ArrayList<>());
         } else if (args.length >= 2) {
-            for (PSCommandArg ps : ProtectionStones.getInstance().getCommandArguments()) {
+            for (PSCommandArg ps : arguments.get()) {
                 for (String arg : ps.getNames()) {
                     if (arg.equalsIgnoreCase(args[0])) {
-                        return ps.tabComplete(sender, alias, args);
+                        List<String> completions = ps.tabComplete(sender, alias, args);
+                        return completions == null ? List.of() : completions;
                     }
                 }
             }
         }
-        return null;
+        return List.of();
     }
 
-    @Override
-    public boolean execute(CommandSender s, String label, String[] args) {
+    void execute(CommandSender s, String[] args) {
         if (args.length == 0) { // no arguments
             if (s instanceof ConsoleCommandSender) {
-                s.sendMessage(ChatColor.RED + "You can only use /ps reload, /ps admin, /ps give from console.");
+                s.sendMessage(net.kyori.adventure.text.Component.text("You can only use /ps reload, /ps admin, /ps give from console.", net.kyori.adventure.text.format.NamedTextColor.RED));
             } else {
                 new ArgHelp().executeArgument(s, args, null);
             }
-            return true;
+            return;
         }
-        for (PSCommandArg command : ProtectionStones.getInstance().getCommandArguments()) {
+        for (PSCommandArg command : arguments.get()) {
             if (command.getNames().contains(args[0])) {
                 if (command.allowNonPlayersToExecute() || s instanceof Player) {
 
@@ -126,15 +162,39 @@ public class PSCommand extends Command {
                         }
                     }
 
-                    return command.executeArgument(s, nArgs.toArray(new String[0]), flags);
+                    command.executeArgument(s, nArgs.toArray(new String[0]), flags);
+                    return;
                 } else if (!command.allowNonPlayersToExecute()) {
-                    s.sendMessage(ChatColor.RED + "You can only use /ps reload, /ps admin, /ps give from console.");
-                    return true;
+                    s.sendMessage(net.kyori.adventure.text.Component.text("You can only use /ps reload, /ps admin, /ps give from console.", net.kyori.adventure.text.format.NamedTextColor.RED));
+                    return;
                 }
             }
         }
 
-        PSL.msg(s, PSL.NO_SUCH_COMMAND.msg());
-        return true;
+        PSL.NO_SUCH_COMMAND.sendRendered(s, java.util.Map.of());
+    }
+
+    static String getInvokedAlias(String input) {
+        String command = input.stripLeading().split("\\s+", 2)[0];
+        return command.startsWith("/") ? command.substring(1) : command;
+    }
+
+    private static String[] splitArguments(String input) {
+        String trimmed = input.trim();
+        return trimmed.isEmpty() ? new String[0] : trimmed.split("\\s+");
+    }
+
+    private static String[] splitSuggestions(String input) {
+        boolean trailingSpace = !input.isEmpty() && Character.isWhitespace(input.charAt(input.length() - 1));
+        String trimmed = input.trim();
+        if (trimmed.isEmpty()) return new String[]{""};
+
+        String[] arguments = trimmed.split("\\s+");
+        if (!trailingSpace) return arguments;
+
+        String[] argumentsWithEmpty = new String[arguments.length + 1];
+        System.arraycopy(arguments, 0, argumentsWithEmpty, 0, arguments.length);
+        argumentsWithEmpty[arguments.length] = "";
+        return argumentsWithEmpty;
     }
 }

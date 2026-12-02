@@ -16,11 +16,7 @@
 package dev.espi.protectionstones.utils;
 
 import dev.espi.protectionstones.PSL;
-import net.md_5.bungee.api.chat.ClickEvent;
-import net.md_5.bungee.api.chat.ComponentBuilder;
-import net.md_5.bungee.api.chat.HoverEvent;
 import net.md_5.bungee.api.chat.TextComponent;
-import org.bukkit.ChatColor;
 import org.bukkit.command.CommandSender;
 
 import java.util.List;
@@ -30,36 +26,37 @@ public class TextGUI {
     // page starts at zero, but displays start at one
     // pageCommand will be replacing %page%
     public static void displayGUI(CommandSender s, String header, String pageCommand, int currentPage, int guiSize, List<TextComponent> lines, boolean sendBlankLines) {
-        int currentLine = currentPage * guiSize;
-        if (currentPage < 0 || currentLine > lines.size()) {
-            return;
-        }
-
-        PSL.msg(s, header);
-
-        for (int i = currentPage*guiSize; i < Math.min((currentPage+1) * guiSize, lines.size()); i++) {
-            if (sendBlankLines || !lines.get(i).equals(new TextComponent("")))
-                s.spigot().sendMessage(lines.get(i));
-        }
-
-        // footer page buttons
-        TextComponent backPage = new TextComponent(ChatColor.AQUA + " <<"), nextPage = new TextComponent(ChatColor.AQUA + ">> ");
-        backPage.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, new ComponentBuilder(PSL.GO_BACK_PAGE.msg()).create()));
-        nextPage.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, new ComponentBuilder(PSL.GO_NEXT_PAGE.msg()).create()));
-        backPage.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, pageCommand.replace("%page%", ""+currentPage)));
-        nextPage.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, pageCommand.replace("%page%", currentPage+2+"")));
-
-        TextComponent footer = new TextComponent(ChatColor.DARK_GRAY + "" + ChatColor.STRIKETHROUGH + "=====" + ChatColor.RESET);
-        // add back page button if the page isn't 0
-        if (currentPage != 0) footer.addExtra(backPage);
-        // add page number
-        footer.addExtra(new TextComponent(ChatColor.WHITE + " " + (currentPage + 1) + " "));
-        // add forward page button if the page isn't last
-        if (currentPage * guiSize + guiSize < lines.size()) footer.addExtra(nextPage);
-        footer.addExtra(ChatColor.DARK_GRAY + "" + ChatColor.STRIKETHROUGH + "=====");
-
-        // display footer only if there are more than one page of entries
-        if (lines.size() >= guiSize) s.spigot().sendMessage(footer);
+        var converted = lines.stream().map(line -> net.kyori.adventure.text.serializer.gson.GsonComponentSerializer.gson()
+                .deserialize(net.md_5.bungee.chat.ComponentSerializer.toString(line))).toList();
+        displayAdventureGUI(s, net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacySection()
+                        .deserialize(header == null ? "" : header),
+                pageCommand, currentPage, guiSize, converted, sendBlankLines);
     }
 
+    public static void displayAdventureGUI(CommandSender sender, net.kyori.adventure.text.Component header,
+            String pageCommand, int currentPage, int guiSize, List<net.kyori.adventure.text.Component> lines,
+            boolean sendBlankLines) {
+        int currentLine = currentPage * guiSize;
+        if (currentPage < 0 || currentLine > lines.size()) return;
+        if (!header.equals(net.kyori.adventure.text.Component.empty())) sender.sendMessage(header);
+        for (int i = currentLine; i < Math.min((currentPage + 1) * guiSize, lines.size()); i++) {
+            if (sendBlankLines || !lines.get(i).equals(net.kyori.adventure.text.Component.empty())) sender.sendMessage(lines.get(i));
+        }
+        if (lines.size() < guiSize) return;
+        var separator = net.kyori.adventure.text.Component.text("=====", net.kyori.adventure.text.format.NamedTextColor.DARK_GRAY,
+                net.kyori.adventure.text.format.TextDecoration.STRIKETHROUGH);
+        var footer = net.kyori.adventure.text.Component.empty().append(separator);
+        if (currentPage != 0) footer = footer.append(pageButton(" <<", PSL.GO_BACK_PAGE,
+                pageCommand.replace("%page%", "" + currentPage)));
+        footer = footer.append(net.kyori.adventure.text.Component.text(" " + (currentPage + 1) + " ", net.kyori.adventure.text.format.NamedTextColor.WHITE));
+        if (currentLine + guiSize < lines.size()) footer = footer.append(pageButton(">> ", PSL.GO_NEXT_PAGE,
+                pageCommand.replace("%page%", "" + (currentPage + 2))));
+        sender.sendMessage(footer.append(separator));
+    }
+
+    private static net.kyori.adventure.text.Component pageButton(String label, PSL hover, String command) {
+        return net.kyori.adventure.text.Component.text(label, net.kyori.adventure.text.format.NamedTextColor.AQUA)
+                .hoverEvent(hover.render(java.util.Map.of()))
+                .clickEvent(net.kyori.adventure.text.event.ClickEvent.runCommand(command));
+    }
 }

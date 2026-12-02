@@ -60,17 +60,17 @@ public class ArgAddRemove implements PSCommandArg {
 
         // check permission
         if ((operationType.equals("add") || operationType.equals("remove")) && !p.hasPermission("protectionstones.members")) {
-            return PSL.msg(p, PSL.NO_PERMISSION_MEMBERS.msg());
+            return PSL.NO_PERMISSION_MEMBERS.sendRendered(p, Map.of());
         } else if ((operationType.equals("addowner") || operationType.equals("removeowner")) && !p.hasPermission("protectionstones.owners")) {
-            return PSL.msg(p, PSL.NO_PERMISSION_OWNERS.msg());
+            return PSL.NO_PERMISSION_OWNERS.sendRendered(p, Map.of());
         }
 
         // determine player to be added or removed
         if (args.length < 2) {
-            return PSL.msg(p, PSL.COMMAND_REQUIRES_PLAYER_NAME.msg());
+            return PSL.COMMAND_REQUIRES_PLAYER_NAME.sendRendered(p, java.util.Map.of());
         }
         if (!UUIDCache.containsName(args[1])) {
-            return PSL.msg(p, PSL.PLAYER_NOT_FOUND.msg());
+            return PSL.PLAYER_NOT_FOUND.sendRendered(p, Map.of());
         }
 
         // user being added
@@ -86,7 +86,7 @@ public class ArgAddRemove implements PSCommandArg {
 
                 // don't let players remove themself from all of their regions
                 if (operationType.equals("removeowner") && addPlayerUuid.equals(p.getUniqueId())) {
-                    PSL.msg(p, PSL.CANNOT_REMOVE_YOURSELF_FROM_ALL_REGIONS.msg());
+                    PSL.CANNOT_REMOVE_YOURSELF_FROM_ALL_REGIONS.sendRendered(p, Map.of());
                     return;
                 }
 
@@ -95,14 +95,14 @@ public class ArgAddRemove implements PSCommandArg {
                 PSRegion r = PSRegion.fromLocationGroup(p.getLocation());
 
                 if (r == null) {
-                    PSL.msg(p, PSL.NOT_IN_REGION.msg());
+                    PSL.NOT_IN_REGION.sendRendered(p, java.util.Map.of());
                     return;
                 } else if (WGUtils.hasNoAccess(r.getWGRegion(), p, WorldGuardPlugin.inst().wrapPlayer(p), false)) {
-                    PSL.msg(p, PSL.NO_ACCESS.msg());
+                    PSL.NO_ACCESS.sendRendered(p, java.util.Map.of());
                     return;
                 } else if (operationType.equals("removeowner") && addPlayerUuid.equals(p.getUniqueId()) && r.getOwners().size() == 1) {
                     // don't let users remove themself if they are the last owner of the region
-                    PSL.msg(p, PSL.CANNOT_REMOVE_YOURSELF_LAST_OWNER.msg());
+                    PSL.CANNOT_REMOVE_YOURSELF_LAST_OWNER.sendRendered(p, Map.of());
                     return;
                 }
 
@@ -121,11 +121,10 @@ public class ArgAddRemove implements PSCommandArg {
 
                 if (operationType.equals("add") || operationType.equals("addowner")) {
                     if (flags.containsKey("-a")) {
-                        PSL.msg(p, PSL.ADDED_TO_REGION_SPECIFIC.msg()
-                                .replace("%player%", addPlayerName)
-                                .replace("%region%", r.getName() == null ? r.getId() : r.getName() + " (" + r.getId() + ")"));
+                        PSL.ADDED_TO_REGION_SPECIFIC.sendRendered(p, Map.of("%player%", addPlayerName,
+                                "%region%", r.getName() == null ? r.getId() : r.getName() + " (" + r.getId() + ")"));
                     } else {
-                        PSL.msg(p, PSL.ADDED_TO_REGION.msg().replace("%player%", addPlayerName));
+                        PSL.ADDED_TO_REGION.sendRendered(p, Map.of("%player%", addPlayerName));
                     }
 
                     // add to WorldGuard profile cache
@@ -135,11 +134,10 @@ public class ArgAddRemove implements PSCommandArg {
                         || (operationType.equals("removeowner") && r.isOwner(addPlayerUuid))) {
 
                     if (flags.containsKey("-a")) {
-                        PSL.msg(p, PSL.REMOVED_FROM_REGION_SPECIFIC.msg()
-                                .replace("%player%", addPlayerName)
-                                .replace("%region%", r.getName() == null ? r.getId() : r.getName() + " (" + r.getId() + ")"));
+                        PSL.REMOVED_FROM_REGION_SPECIFIC.sendRendered(p, Map.of("%player%", addPlayerName,
+                                "%region%", r.getName() == null ? r.getId() : r.getName() + " (" + r.getId() + ")"));
                     } else {
-                        PSL.msg(p, PSL.REMOVED_FROM_REGION.msg().replace("%player%", addPlayerName));
+                        PSL.REMOVED_FROM_REGION.sendRendered(p, Map.of("%player%", addPlayerName));
                     }
                 }
 
@@ -212,13 +210,13 @@ public class ArgAddRemove implements PSCommandArg {
                 return false;
             } else {
                 // we need luckperms to determine region limits for offline players, so if luckperms isn't detected, prevent the action
-                PSL.msg(commandSender, PSL.ADDREMOVE_PLAYER_NEEDS_TO_BE_ONLINE.msg());
+                PSL.ADDREMOVE_PLAYER_NEEDS_TO_BE_ONLINE.sendRendered(commandSender, Map.of());
                 return true;
             }
         }
 
         // find total region amounts after player is added to the regions, and their existing total
-        String err = LimitUtil.checkAddOwner(addedPlayer, regionsToBeAddedTo.stream()
+        net.kyori.adventure.text.Component err = LimitUtil.checkAddOwnerComponent(addedPlayer, regionsToBeAddedTo.stream()
                 .flatMap(r -> {
                     if (r instanceof PSGroupRegion) {
                         return ((PSGroupRegion) r).getMergedRegions().stream();
@@ -228,10 +226,10 @@ public class ArgAddRemove implements PSCommandArg {
                 .map(PSRegion::getTypeOptions)
                 .filter(Objects::nonNull)
                 .collect(Collectors.toList()));
-        if (err.equals("")) {
+        if (err.equals(net.kyori.adventure.text.Component.empty())) {
             return false;
         } else {
-            PSL.msg(commandSender, err);
+            commandSender.sendMessage(err);
             return true;
         }
     }

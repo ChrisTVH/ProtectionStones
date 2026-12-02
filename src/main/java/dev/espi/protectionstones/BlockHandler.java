@@ -30,7 +30,6 @@ import dev.espi.protectionstones.utils.LimitUtil;
 import dev.espi.protectionstones.utils.MiscUtil;
 import dev.espi.protectionstones.utils.WGMerge;
 import dev.espi.protectionstones.utils.WGUtils;
-import net.md_5.bungee.api.chat.TextComponent;
 import net.milkbowl.vault.economy.EconomyResponse;
 import org.bukkit.*;
 import org.bukkit.block.Block;
@@ -105,7 +104,7 @@ public class BlockHandler {
 
         // check if player can place block in that area
         if (!WorldGuardPlugin.inst().createProtectionQuery().testBlockPlace(p, b.getLocation(), b.getType())) {
-            PSL.msg(p, PSL.CANT_PROTECT_THAT.msg());
+            PSL.CANT_PROTECT_THAT.sendRendered(p, java.util.Map.of());
             e.setCancelled(true);
             return;
         }
@@ -113,7 +112,7 @@ public class BlockHandler {
         // check if it is in a WorldGuard region
         RegionManager rgm = WGUtils.getRegionManagerWithPlayer(p);
         if (!blockOptions.allowPlacingInWild && rgm.getApplicableRegions(BlockVector3.at(b.getLocation().getX(), b.getLocation().getY(), b.getLocation().getZ())).size() == 0) {
-            PSL.msg(p, PSL.MUST_BE_PLACED_IN_EXISTING_REGION.msg());
+            PSL.MUST_BE_PLACED_IN_EXISTING_REGION.sendRendered(p, java.util.Map.of());
             e.setCancelled(true);
             return;
         }
@@ -128,11 +127,11 @@ public class BlockHandler {
     public static boolean createPSRegion(Player p, Location l, PSProtectBlock blockOptions) {
         // check permission
         if (!p.hasPermission("protectionstones.create")) {
-            PSL.msg(p, PSL.NO_PERMISSION_CREATE.msg());
+            PSL.NO_PERMISSION_CREATE.sendRendered(p, java.util.Map.of());
             return false;
         }
         if (!blockOptions.permission.equals("") && !p.hasPermission(blockOptions.permission)) {
-            PSL.msg(p, PSL.NO_PERMISSION_CREATE_SPECIFIC.msg());
+            PSL.NO_PERMISSION_CREATE_SPECIFIC.sendRendered(p, java.util.Map.of());
             return false;
         }
 
@@ -140,7 +139,7 @@ public class BlockHandler {
         if (ProtectionStones.getInstance().getConfigOptions().placingCooldown != -1) {
             String time = checkCooldown(p);
             if (time != null) {
-                PSL.msg(p, PSL.COOLDOWN.msg().replace("%time%", time));
+                PSL.COOLDOWN.sendRendered(p, java.util.Map.of("%time%", time));
                 return false;
             }
         }
@@ -157,7 +156,7 @@ public class BlockHandler {
 
             if ((containsWorld && blockOptions.worldListType.equalsIgnoreCase("blacklist")) || (!containsWorld && blockOptions.worldListType.equalsIgnoreCase("whitelist"))) {
                 if (blockOptions.preventBlockPlaceInRestrictedWorld) {
-                    PSL.msg(p, PSL.WORLD_DENIED_CREATE.msg());
+                    PSL.WORLD_DENIED_CREATE.sendRendered(p, java.util.Map.of());
                     return false;
                 } else {
                     return true;
@@ -168,7 +167,7 @@ public class BlockHandler {
 
         // check if player has enough money
         if (ProtectionStones.getInstance().isVaultSupportEnabled() && blockOptions.costToPlace != 0 && !ProtectionStones.getInstance().getVaultEconomy().has(p, blockOptions.costToPlace)) {
-            PSL.msg(p, PSL.NOT_ENOUGH_MONEY.msg().replace("%price%", String.format("%.2f", blockOptions.costToPlace)));
+            PSL.NOT_ENOUGH_MONEY.sendRendered(p, java.util.Map.of("%price%", String.format("%.2f", blockOptions.costToPlace)));
             return false;
         }
 
@@ -183,10 +182,11 @@ public class BlockHandler {
             if (ProtectionStones.getInstance().isVaultSupportEnabled() && blockOptions.costToPlace != 0) {
                 EconomyResponse er = ProtectionStones.getInstance().getVaultEconomy().withdrawPlayer(p, blockOptions.costToPlace);
                 if (!er.transactionSuccess()) {
-                    PSL.msg(p, er.errorMessage);
+                    if (er.errorMessage != null && !er.errorMessage.isEmpty())
+                        p.sendMessage(net.kyori.adventure.text.Component.text(er.errorMessage));
                     return true;
                 }
-                PSL.msg(p, PSL.PAID_MONEY.msg().replace("%price%", String.format("%.2f", blockOptions.costToPlace)));
+                PSL.PAID_MONEY.sendRendered(p, java.util.Map.of("%price%", String.format("%.2f", blockOptions.costToPlace)));
             }
 
             return true;
@@ -207,14 +207,14 @@ public class BlockHandler {
 
         // if the region's id already exists, possibly placing block where a region is hidden
         if (rm.hasRegion(id)) {
-            PSL.msg(p, PSL.REGION_ALREADY_IN_LOCATION_IS_HIDDEN.msg());
+            PSL.REGION_ALREADY_IN_LOCATION_IS_HIDDEN.sendRendered(p, java.util.Map.of());
             return false;
         }
 
         // check for minimum distance between claims by using fake region
         if (blockOptions.distanceBetweenClaims != -1 && !p.hasPermission("protectionstones.superowner")) {
             if (!isFarEnoughFromOtherClaims(blockOptions, p.getWorld(), lp, bx, by, bz)) {
-                PSL.msg(p, PSL.REGION_TOO_CLOSE.msg().replace("%num%", "" + blockOptions.distanceBetweenClaims));
+                PSL.REGION_TOO_CLOSE.sendRendered(p, java.util.Map.of("%num%", "" + blockOptions.distanceBetweenClaims));
                 return false;
             }
         }
@@ -228,7 +228,7 @@ public class BlockHandler {
         // check if new region overlaps more powerful region
         if (!blockOptions.allowOverlapUnownedRegions && !p.hasPermission("protectionstones.superowner") && WGUtils.overlapsStrongerRegion(p.getWorld(), region, lp)) {
             rm.removeRegion(id);
-            PSL.msg(p, PSL.REGION_OVERLAP.msg());
+            PSL.REGION_OVERLAP.sendRendered(p, java.util.Map.of());
             return false;
         }
 
@@ -254,7 +254,7 @@ public class BlockHandler {
 
                 int permNum = MiscUtil.getPermissionNumber(p, "protectionstones.adjacent.", 1);
                 if (adjGroups.size() > permNum && permNum != -1) {
-                    PSL.msg(p, PSL.REGION_NOT_ADJACENT.msg());
+                    PSL.REGION_NOT_ADJACENT.sendRendered(p, java.util.Map.of());
                     rm.removeRegion(id);
                     return false;
                 }
@@ -269,11 +269,11 @@ public class BlockHandler {
             return false;
         }
 
-        PSL.msg(p, PSL.PROTECTED.msg());
+        PSL.PROTECTED.sendRendered(p, java.util.Map.of());
 
         // hide block if auto hide is enabled
         if (blockOptions.autoHide) {
-            PSL.msg(p, PSL.REGION_HIDDEN.msg());
+            PSL.REGION_HIDDEN.sendRendered(p, java.util.Map.of());
             // run on next tick so placing tile entities don't complain
             Bukkit.getScheduler().runTask(ProtectionStones.getInstance(), () -> l.getBlock().setType(Material.AIR));
         }
@@ -315,9 +315,9 @@ public class BlockHandler {
                 Bukkit.getScheduler().runTaskAsynchronously(ProtectionStones.getInstance(), () -> {
                     try {
                         WGMerge.mergeRealRegions(p.getWorld(), r.getWGRegionManager(), finalMergeTo, Arrays.asList(finalMergeTo, r));
-                        PSL.msg(p, PSL.MERGE_AUTO_MERGED.msg().replace("%region%", finalMergeTo.getId()));
+                        PSL.MERGE_AUTO_MERGED.sendRendered(p, java.util.Map.of("%region%", finalMergeTo.getId()));
                     } catch (WGMerge.RegionHoleException e) {
-                        PSL.msg(p, PSL.NO_REGION_HOLES.msg()); // TODO github issue #120, prevent holes even if showGUI is true
+                        PSL.NO_REGION_HOLES.sendRendered(p, java.util.Map.of()); // TODO github issue #120, prevent holes even if showGUI is true
                     } catch (WGMerge.RegionCannotMergeWhileRentedException e) {
                         // don't need to tell player that you can't merge
                     }
@@ -327,13 +327,13 @@ public class BlockHandler {
 
         // show merge gui
         if (showGUI) {
-            List<TextComponent> tc = ArgMerge.getGUI(p, r);
+                List<net.kyori.adventure.text.Component> tc = ArgMerge.getAdventureGUI(p, r);
             if (!tc.isEmpty()) { // if there are regions you can merge into
-                p.sendMessage(ChatColor.WHITE + ""); // send empty line
-                PSL.msg(p, PSL.MERGE_INTO.msg());
-                PSL.msg(p, PSL.MERGE_HEADER.msg().replace("%region%", r.getId()));
-                for (TextComponent t : tc) p.spigot().sendMessage(t);
-                p.sendMessage(ChatColor.WHITE + ""); // send empty line
+                p.sendMessage(net.kyori.adventure.text.Component.empty());
+                PSL.MERGE_INTO.sendRendered(p, java.util.Map.of());
+                PSL.MERGE_HEADER.sendRendered(p, java.util.Map.of("%region%", r.getId()));
+                for (net.kyori.adventure.text.Component t : tc) p.sendMessage(t);
+                p.sendMessage(net.kyori.adventure.text.Component.empty());
             }
         }
     }

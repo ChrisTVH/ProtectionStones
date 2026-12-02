@@ -27,6 +27,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public class ArgName implements PSCommandArg {
     @Override
@@ -52,34 +53,34 @@ public class ArgName implements PSCommandArg {
     @Override
     public boolean executeArgument(CommandSender s, String[] args, HashMap<String, String> flags) {
         if (!s.hasPermission("protectionstones.name")) {
-            PSL.msg(s, PSL.NO_PERMISSION_NAME.msg());
+            PSL.NO_PERMISSION_NAME.sendRendered(s, java.util.Map.of());
             return true;
         }
         Player p = (Player) s;
         PSRegion r = PSRegion.fromLocationGroup(p.getLocation());
         if (r == null) {
-            PSL.msg(s, PSL.NOT_IN_REGION.msg());
+            PSL.NOT_IN_REGION.sendRendered(s, java.util.Map.of());
             return true;
         }
         if (WGUtils.hasNoAccess(r.getWGRegion(), p, WorldGuardPlugin.inst().wrapPlayer(p), false)) {
-            PSL.msg(s, PSL.NO_ACCESS.msg());
+            PSL.NO_ACCESS.sendRendered(s, java.util.Map.of());
             return true;
         }
         if (args.length < 2) {
-            PSL.msg(s, PSL.NAME_HELP.msg());
+            PSL.NAME_HELP.sendRendered(s, java.util.Map.of());
             return true;
         }
 
         if (args[1].equals("none")) {
             r.setName(null);
-            PSL.msg(p, PSL.NAME_REMOVED.msg().replace("%id%", r.getId()));
+            PSL.NAME_REMOVED.sendRendered(p, Map.of("%id%", r.getId()));
         } else {
             if (!ProtectionStones.getInstance().getConfigOptions().allowDuplicateRegionNames && ProtectionStones.isPSNameAlreadyUsed(args[1])) {
-                PSL.msg(p, PSL.NAME_TAKEN.msg().replace("%name%", args[1]));
+                PSL.NAME_TAKEN.sendRendered(p, Map.of("%name%", args[1]));
                 return true;
             }
             r.setName(args[1]);
-            PSL.msg(p, PSL.NAME_SET_NAME.msg().replace("%id%", r.getId()).replace("%name%", r.getName()));
+            PSL.NAME_SET_NAME.sendRendered(p, Map.of("%id%", r.getId(), "%name%", r.getName()));
         }
         return true;
     }
@@ -90,4 +91,3 @@ public class ArgName implements PSCommandArg {
     }
 
 }
-

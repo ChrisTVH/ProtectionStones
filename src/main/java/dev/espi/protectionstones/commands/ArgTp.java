@@ -19,7 +19,6 @@ import dev.espi.protectionstones.*;
 import dev.espi.protectionstones.utils.ChatUtil;
 import dev.espi.protectionstones.utils.UUIDCache;
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
 import org.bukkit.Location;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -60,10 +59,10 @@ public class ArgTp implements PSCommandArg {
 
         // preliminary checks
         if (!p.hasPermission("protectionstones.tp"))
-            return PSL.msg(p, PSL.NO_PERMISSION_TP.msg());
+            return PSL.NO_PERMISSION_TP.sendRendered(p, Map.of());
 
         if (args.length < 2 || args.length > 3)
-            return PSL.msg(p, PSL.TP_HELP.msg());
+            return PSL.TP_HELP.sendRendered(p, java.util.Map.of());
 
         if (args.length == 2) { // /ps tp [name/id]
             Bukkit.getScheduler().runTaskAsynchronously(ProtectionStones.getInstance(), () -> {
@@ -71,7 +70,7 @@ public class ArgTp implements PSCommandArg {
                 List<PSRegion> regions = ProtectionStones.getPSRegions(p.getWorld(), args[1]);
 
                 if (regions.isEmpty()) {
-                    PSL.msg(s, PSL.REGION_DOES_NOT_EXIST.msg());
+                    PSL.REGION_DOES_NOT_EXIST.sendRendered(s, java.util.Map.of());
                     return;
                 }
                 if (regions.size() > 1) {
@@ -86,16 +85,16 @@ public class ArgTp implements PSCommandArg {
             try {
                 regionNumber = Integer.parseInt(args[2]);
                 if (regionNumber <= 0) {
-                    return PSL.msg(p, PSL.NUMBER_ABOVE_ZERO.msg());
+                    return PSL.NUMBER_ABOVE_ZERO.sendRendered(p, Map.of());
                 }
             } catch (NumberFormatException e) {
-                return PSL.msg(p, PSL.TP_VALID_NUMBER.msg());
+                return PSL.TP_VALID_NUMBER.sendRendered(p, Map.of());
             }
 
             String tpName = args[1];
             // region checks, and set lp to offline player
             if (!UUIDCache.containsName(tpName)) {
-                return PSL.msg(p, PSL.PLAYER_NOT_FOUND.msg());
+                return PSL.PLAYER_NOT_FOUND.sendRendered(p, Map.of());
             }
             UUID tpUuid = UUIDCache.getUUIDFromName(tpName);
 
@@ -105,13 +104,10 @@ public class ArgTp implements PSCommandArg {
 
                 // check if region was found
                 if (regions.isEmpty()) {
-                    PSL.msg(p, PSL.REGION_NOT_FOUND_FOR_PLAYER.msg()
-                            .replace("%player%", tpName));
+                    PSL.REGION_NOT_FOUND_FOR_PLAYER.sendRendered(p, Map.of("%player%", tpName));
                     return;
                 } else if (regionNumber > regions.size()) {
-                    PSL.msg(p, PSL.ONLY_HAS_REGIONS.msg()
-                            .replace("%player%", tpName)
-                            .replace("%num%", "" + regions.size()));
+                    PSL.ONLY_HAS_REGIONS.sendRendered(p, Map.of("%player%", tpName, "%num%", "" + regions.size()));
                     return;
                 }
 
@@ -129,27 +125,27 @@ public class ArgTp implements PSCommandArg {
 
     static void teleportPlayer(Player p, PSRegion r) {
         if (r.getTypeOptions() == null) {
-            PSL.msg(p, ChatColor.RED + "This region is problematic, and the block type (" + r.getType() + ") is not configured. Please contact an administrator.");
-            Bukkit.getLogger().info(ChatColor.RED + "This region is problematic, and the block type (" + r.getType() + ") is not configured.");
+            p.sendMessage(ChatUtil.unconfiguredRegionMessage(r.getType()));
+            Bukkit.getLogger().info("This region is problematic, and the block type (" + r.getType() + ") is not configured.");
             return;
         }
 
         // teleport player
         if (r.getTypeOptions().tpWaitingSeconds == 0 || p.hasPermission("protectionstones.tp.bypasswait")) {
             // no teleport delay
-            PSL.msg(p, PSL.TPING.msg());
+            PSL.TPING.sendRendered(p, Map.of());
             Bukkit.getScheduler().runTask(ProtectionStones.getInstance(), () -> p.teleport(r.getHome())); // run on main thread, not async
         } else if (!r.getTypeOptions().noMovingWhenTeleportWaiting) {
             // teleport delay, but doesn't care about moving
-            p.sendMessage(PSL.TP_IN_SECONDS.msg().replace("%seconds%", "" + r.getTypeOptions().tpWaitingSeconds));
+            PSL.TP_IN_SECONDS.sendRendered(p, Map.of("%seconds%", "" + r.getTypeOptions().tpWaitingSeconds));
 
             Bukkit.getScheduler().runTaskLater(ProtectionStones.getInstance(), () -> {
-                PSL.msg(p, PSL.TPING.msg());
+                PSL.TPING.sendRendered(p, Map.of());
                 p.teleport(r.getHome());
             }, 20L * r.getTypeOptions().tpWaitingSeconds);
 
         } else {// delay and not allowed to move
-            PSL.msg(p, PSL.TP_IN_SECONDS.msg().replace("%seconds%", "" + r.getTypeOptions().tpWaitingSeconds));
+            PSL.TP_IN_SECONDS.sendRendered(p, Map.of("%seconds%", "" + r.getTypeOptions().tpWaitingSeconds));
             Location l = p.getLocation().clone();
             UUID uuid = p.getUniqueId();
 
@@ -178,11 +174,11 @@ public class ArgTp implements PSCommandArg {
                         // if the player moved cancel it
                         if (!inThreshold(l.getX(), pl.getLocation().getX()) || !inThreshold(l.getY(), pl.getLocation().getY()) || !inThreshold(l.getZ(), pl.getLocation().getZ())) {
                             ProtectionStones.getInstance().debug(String.format("Not in threshold. X check: %s, Y check: %s, Z check: %s", inThreshold(l.getX(), pl.getLocation().getX()), inThreshold(l.getY(), pl.getLocation().getY()), inThreshold(l.getZ(), pl.getLocation().getZ())));
-                            PSL.msg(pl, PSL.TP_CANCELLED_MOVED.msg());
+                            PSL.TP_CANCELLED_MOVED.sendRendered(pl, Map.of());
                             removeUUIDTimer(uuid);
                         } else if (waitCounter.get(uuid) == r.getTypeOptions().tpWaitingSeconds * 4) { // * 4 since this loops 4 times a second
                             // if the timer has passed, teleport and cancel
-                            PSL.msg(pl, PSL.TPING.msg());
+                            PSL.TPING.sendRendered(pl, Map.of());
                             pl.teleport(r.getHome());
                             removeUUIDTimer(uuid);
                         }

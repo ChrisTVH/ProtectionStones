@@ -30,7 +30,6 @@ import dev.espi.protectionstones.utils.RecipeUtil;
 import dev.espi.protectionstones.utils.UUIDCache;
 import dev.espi.protectionstones.utils.WGUtils;
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
 import org.bukkit.ExplosionResult;
 import org.bukkit.Material;
 import org.bukkit.World;
@@ -91,7 +90,7 @@ public class ListenerClass implements Listener {
                 }
 
                 if (amount != 0) {
-                    PSL.msg(psp, PSL.TAX_JOIN_MSG_PENDING_PAYMENTS.msg().replace("%money%", "" + amount));
+                    PSL.TAX_JOIN_MSG_PENDING_PAYMENTS.sendRendered(p, java.util.Map.of("%money%", "" + amount));
                 }
             });
         }
@@ -134,25 +133,25 @@ public class ListenerClass implements Listener {
         BlockHandler.createPSRegion(e);
     }
 
-    // returns the error message, or "" if the player has permission to break the region
+    // returns the error message key, or null if the player has permission to break the region
     // TODO: refactor and move this to PSRegion, so that /ps unclaim can use the same checks
-    private String checkPermissionToBreakProtection(Player p, PSRegion r) {
+    private PSL checkPermissionToBreakProtection(Player p, PSRegion r) {
         // check for destroy permission
         if (!p.hasPermission("protectionstones.destroy")) {
-            return PSL.NO_PERMISSION_DESTROY.msg();
+            return PSL.NO_PERMISSION_DESTROY;
         }
 
         // check if player is owner of region
         if (!r.isOwner(p.getUniqueId()) && !p.hasPermission("protectionstones.superowner")) {
-            return PSL.NO_REGION_PERMISSION.msg();
+            return PSL.NO_REGION_PERMISSION;
         }
 
         // cannot break region being rented (prevents splitting merged regions, and breaking as tenant owner)
         if (r.getRentStage() == PSRegion.RentStage.RENTING && !p.hasPermission("protectionstones.superowner")) {
-            return PSL.RENT_CANNOT_BREAK_WHILE_RENTING.msg();
+            return PSL.RENT_CANNOT_BREAK_WHILE_RENTING;
         }
 
-        return "";
+        return null;
     }
 
     // helper method for breaking protection blocks
@@ -161,9 +160,9 @@ public class ListenerClass implements Listener {
         PSProtectBlock blockOptions = r.getTypeOptions();
 
         // check if player has permission to break the protection
-        String error = checkPermissionToBreakProtection(p, r);
-        if (!error.isEmpty()) {
-            PSL.msg(p, error);
+        PSL error = checkPermissionToBreakProtection(p, r);
+        if (error != null && !error.isEmpty()) {
+            error.sendRendered(p, java.util.Map.of());
             return false;
         }
 
@@ -178,10 +177,10 @@ public class ListenerClass implements Listener {
             if (!p.getInventory().addItem(blockOptions.createItem()).isEmpty()) {
                 // method will return not empty if item couldn't be added
                 if (ProtectionStones.getInstance().getConfigOptions().dropItemWhenInventoryFull) {
-                    PSL.msg(p, PSL.NO_ROOM_DROPPING_ON_FLOOR.msg());
+                    PSL.NO_ROOM_DROPPING_ON_FLOOR.sendRendered(p, java.util.Map.of());
                     p.getWorld().dropItem(r.getProtectBlock().getLocation(), blockOptions.createItem());
                 } else {
-                    PSL.msg(p, PSL.NO_ROOM_IN_INVENTORY.msg());
+                    PSL.NO_ROOM_IN_INVENTORY.sendRendered(p, java.util.Map.of());
                     return false;
                 }
             }
@@ -190,12 +189,12 @@ public class ListenerClass implements Listener {
         // check if removing the region and firing region remove event blocked it
         if (!r.deleteRegion(true, p)) {
             if (!ProtectionStones.getInstance().getConfigOptions().allowMergingHoles) { // side case if the removing creates a hole and those are prevented
-                PSL.msg(p, PSL.DELETE_REGION_PREVENTED_NO_HOLES.msg());
+                PSL.DELETE_REGION_PREVENTED_NO_HOLES.sendRendered(p, java.util.Map.of());
             }
             return false;
         }
 
-        PSL.msg(p, PSL.NO_LONGER_PROTECTED.msg());
+        PSL.NO_LONGER_PROTECTED.sendRendered(p, java.util.Map.of());
         return true;
     }
 
@@ -227,9 +226,9 @@ public class ListenerClass implements Listener {
         // check if player has permission to break the protection
         PSRegion r = PSRegion.fromLocation(pb.getLocation());
         if (r != null) {
-            String error = checkPermissionToBreakProtection(p, r);
-            if (!error.isEmpty()) {
-                PSL.msg(p, error);
+            PSL error = checkPermissionToBreakProtection(p, r);
+            if (error != null && !error.isEmpty()) {
+                error.sendRendered(p, java.util.Map.of());
                 e.setCancelled(true);
             }
         }
@@ -529,7 +528,7 @@ public class ListenerClass implements Listener {
             }
 
             if (foundNoTeleport) {
-                PSL.msg(event.getPlayer(), PSL.REGION_CANT_TELEPORT.msg());
+                PSL.REGION_CANT_TELEPORT.sendRendered(event.getPlayer(), java.util.Map.of());
                 event.setCancelled(true);
             }
         }
@@ -539,40 +538,37 @@ public class ListenerClass implements Listener {
 
     private void execEvent(String action, CommandSender s, String player, PSRegion region) {
         if (player == null) player = "";
-
-        // split action_type: action
-        String[] sp = action.split(": ");
-        if (sp.length == 0) return;
-
-        StringBuilder act = new StringBuilder(sp[1]);
-        for (int i = 2; i < sp.length; i++) act.append(": ").append(sp[i]); // add anything extra that has a colon
-
-        act = new StringBuilder(act.toString()
-                .replace("%player%", player)
-                .replace("%world%", region.getWorld().getName())
-                .replace("%region%", region.getName() == null ? region.getId() : region.getName() + " (" + region.getId() + ")")
-                .replace("%block_x%", region.getProtectBlock().getX() + "")
-                .replace("%block_y%", region.getProtectBlock().getY() + "")
-                .replace("%block_z%", region.getProtectBlock().getZ() + ""));
-
-        switch (sp[0]) {
+        var parsed = dev.espi.protectionstones.utils.EventAction.parse(action);
+        if (parsed.isEmpty()) {
+            ProtectionStones.getPluginLogger().warning("Invalid region event action: " + action);
+            return;
+        }
+        var eventAction = parsed.get();
+        var values = java.util.Map.of(
+                "%player%", player,
+                "%world%", region.getWorld().getName(),
+                "%region%", region.getName() == null ? region.getId() : region.getName() + " (" + region.getId() + ")",
+                "%block_x%", region.getProtectBlock().getX() + "",
+                "%block_y%", region.getProtectBlock().getY() + "",
+                "%block_z%", region.getProtectBlock().getZ() + "");
+        switch (eventAction.type()) {
             case "player_command":
-                if (s != null) Bukkit.getServer().dispatchCommand(s, act.toString());
+                if (s != null) Bukkit.getServer().dispatchCommand(s, eventAction.command(values));
                 break;
             case "console_command":
-                Bukkit.getServer().dispatchCommand(Bukkit.getServer().getConsoleSender(), act.toString());
+                Bukkit.getServer().dispatchCommand(Bukkit.getServer().getConsoleSender(), eventAction.command(values));
                 break;
             case "message":
-                if (s != null) s.sendMessage(ChatColor.translateAlternateColorCodes('&', act.toString()));
+                if (s != null) s.sendMessage(eventAction.render(values));
                 break;
             case "global_message":
                 for (Player p : Bukkit.getOnlinePlayers()) {
-                    p.sendMessage(ChatColor.translateAlternateColorCodes('&', act.toString()));
+                    p.sendMessage(eventAction.render(values));
                 }
-                ProtectionStones.getPluginLogger().info(ChatColor.translateAlternateColorCodes('&', act.toString()));
+                Bukkit.getConsoleSender().sendMessage(eventAction.render(values));
                 break;
             case "console_message":
-                ProtectionStones.getPluginLogger().info(ChatColor.translateAlternateColorCodes('&', act.toString()));
+                Bukkit.getConsoleSender().sendMessage(eventAction.render(values));
                 break;
         }
     }

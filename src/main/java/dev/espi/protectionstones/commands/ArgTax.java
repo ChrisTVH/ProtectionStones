@@ -19,14 +19,12 @@ import dev.espi.protectionstones.*;
 import dev.espi.protectionstones.utils.MiscUtil;
 import dev.espi.protectionstones.utils.TextGUI;
 import dev.espi.protectionstones.utils.UUIDCache;
-import net.md_5.bungee.api.chat.ClickEvent;
-import net.md_5.bungee.api.chat.ComponentBuilder;
-import net.md_5.bungee.api.chat.HoverEvent;
-import net.md_5.bungee.api.chat.TextComponent;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.event.ClickEvent;
+import net.kyori.adventure.text.format.NamedTextColor;
 import net.milkbowl.vault.economy.EconomyResponse;
 import org.apache.commons.lang3.math.NumberUtils;
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.util.StringUtil;
@@ -35,9 +33,18 @@ import java.util.*;
 
 public class ArgTax implements PSCommandArg {
 
-    static final String INFO_HELP = ChatColor.AQUA + "> " + ChatColor.GRAY + "/ps tax info [region (optional)]", // maybe put in /ps info
-            PAY_HELP = ChatColor.AQUA + "> " + ChatColor.GRAY + "/ps tax pay [amount] [region (optional)]",
-            AUTOPAY_HELP = ChatColor.AQUA + "> " + ChatColor.GRAY + "/ps tax autopay [region (optional)]";
+    static final Component INFO_HELP = help("/ps tax info [region (optional)]"),
+            PAY_HELP = help("/ps tax pay [amount] [region (optional)]"),
+            AUTOPAY_HELP = help("/ps tax autopay [region (optional)]");
+
+    private static Component help(String usage) {
+        return Component.text("> ", NamedTextColor.AQUA).append(Component.text(usage, NamedTextColor.GRAY));
+    }
+
+    private static boolean sendHelp(CommandSender sender, Component help) {
+        if (sender != null) sender.sendMessage(help);
+        return true;
+    }
 
     @Override
     public List<String> getNames() {
@@ -62,19 +69,19 @@ public class ArgTax implements PSCommandArg {
     }
 
     private void runHelp(CommandSender s) {
-        PSL.msg(s, PSL.TAX_HELP_HEADER.msg());
-        PSL.msg(s, INFO_HELP);
-        PSL.msg(s, PAY_HELP);
-        PSL.msg(s, AUTOPAY_HELP);
+        PSL.TAX_HELP_HEADER.sendRendered(s, Map.of());
+        sendHelp(s, INFO_HELP);
+        sendHelp(s, PAY_HELP);
+        sendHelp(s, AUTOPAY_HELP);
     }
 
     @Override
     public boolean executeArgument(CommandSender s, String[] args, HashMap<String, String> flags) {
         if (!s.hasPermission("protectionstones.tax")) {
-            return PSL.msg(s, PSL.NO_PERMISSION_TAX.msg());
+            return PSL.NO_PERMISSION_TAX.sendRendered(s, Map.of());
         }
         if (!ProtectionStones.getInstance().getConfigOptions().taxEnabled) {
-            return PSL.msg(s, ChatColor.RED + "Taxes are disabled! Enable it in the config.");
+            return sendHelp(s, Component.text("Taxes are disabled! Enable it in the config.", NamedTextColor.RED));
         }
 
         Player p = (Player) s;
@@ -107,37 +114,32 @@ public class ArgTax implements PSCommandArg {
             Bukkit.getScheduler().runTaskAsynchronously(ProtectionStones.getInstance(), () -> {
                 int pageNum = (flags.get("-p") == null || !MiscUtil.isValidInteger(flags.get("-p")) ? 0 : Integer.parseInt(flags.get("-p"))-1);
 
-                List<TextComponent> entries = new ArrayList<>();
+                List<Component> entries = new ArrayList<>();
                 for (PSRegion r : p.getTaxEligibleRegions()) {
                     double amountDue = 0;
                     for (PSRegion.TaxPayment tp : r.getTaxPaymentsDue()) {
                         amountDue += tp.getAmount();
                     }
 
-                    TextComponent component;
-                    if (r.getTaxAutopayer() != null & r.getTaxAutopayer() == p.getUuid()) {
-                        component = new TextComponent(PSL.TAX_PLAYER_REGION_INFO_AUTOPAYER.msg()
-                                .replace("%region%", (r.getName() == null ? r.getId() : r.getName() + " (" + r.getId() + ")"))
-                                .replace("%money%", String.format("%.2f", amountDue)));
-                    } else {
-                        component = new TextComponent(PSL.TAX_PLAYER_REGION_INFO.msg()
-                                .replace("%region%", (r.getName() == null ? r.getId() : r.getName() + " (" + r.getId() + ")"))
-                                .replace("%money%", String.format("%.2f", amountDue)));
-                    }
-                    component.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/" + ProtectionStones.getInstance().getConfigOptions().base_command + " tax info " + r.getId()));
-                    component.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, new ComponentBuilder(PSL.TAX_CLICK_TO_SHOW_MORE_INFO.msg()).create()));
+                    PSL template = r.getTaxAutopayer() != null & r.getTaxAutopayer() == p.getUuid()
+                            ? PSL.TAX_PLAYER_REGION_INFO_AUTOPAYER : PSL.TAX_PLAYER_REGION_INFO;
+                    Component component = template.render(Map.of(
+                            "%region%", r.getName() == null ? r.getId() : r.getName() + " (" + r.getId() + ")",
+                            "%money%", String.format("%.2f", amountDue)))
+                            .clickEvent(ClickEvent.runCommand("/" + ProtectionStones.getInstance().getConfigOptions().base_command + " tax info " + r.getId()))
+                            .hoverEvent(PSL.TAX_CLICK_TO_SHOW_MORE_INFO.render(Map.of()));
                     entries.add(component);
                 }
 
-                TextGUI.displayGUI(p.getPlayer(), PSL.TAX_INFO_HEADER.msg(), "/" + ProtectionStones.getInstance().getConfigOptions().base_command + " tax info -p %page%", pageNum, GUI_SIZE, entries, true);
+                TextGUI.displayAdventureGUI(p.getPlayer(), PSL.TAX_INFO_HEADER.render(Map.of()), "/" + ProtectionStones.getInstance().getConfigOptions().base_command + " tax info -p %page%", pageNum, GUI_SIZE, entries, true);
 
                 if (pageNum * GUI_SIZE + GUI_SIZE < entries.size())
-                    PSL.msg(p, PSL.TAX_NEXT.msg().replace("%page%", pageNum + 2 + ""));
+                    PSL.TAX_NEXT.sendRendered(p.getPlayer(), Map.of("%page%", pageNum + 2 + ""));
             });
         } else if (args.length == 3) { // /ps tax info [region]
             List<PSRegion> list = ProtectionStones.getPSRegions(p.getPlayer().getWorld(), args[2]);
             if (list.isEmpty()) {
-                return PSL.msg(p, PSL.REGION_DOES_NOT_EXIST.msg());
+                return PSL.REGION_DOES_NOT_EXIST.sendRendered(p.getPlayer(), Map.of());
             }
             PSRegion r = list.get(0);
             double taxesOwed = 0;
@@ -145,66 +147,66 @@ public class ArgTax implements PSCommandArg {
                 taxesOwed += tp.getAmount();
             }
 
-            PSL.msg(p, PSL.TAX_REGION_INFO_HEADER.msg().replace("%region%", r.getName() == null ? r.getId() : r.getName() + " (" + r.getId() + ")"));
-            PSL.msg(p, PSL.TAX_REGION_INFO.msg()
-                        .replace("%taxrate%", String.format("%.2f", r.getTaxRate()))
-                        .replace("%taxperiod%", r.getTaxPeriod())
-                        .replace("%taxpaymentperiod%", r.getTaxPaymentPeriod())
-                        .replace("%taxautopayer%", r.getTaxAutopayer() == null ? "none" : UUIDCache.getNameFromUUID(r.getTaxAutopayer()))
-                        .replace("%taxowed%", String.format("%.2f", taxesOwed)));
+            PSL.TAX_REGION_INFO_HEADER.sendRendered(p.getPlayer(), Map.of("%region%", r.getName() == null ? r.getId() : r.getName() + " (" + r.getId() + ")"));
+            PSL.TAX_REGION_INFO.sendRendered(p.getPlayer(), Map.of(
+                    "%taxrate%", String.format("%.2f", r.getTaxRate()),
+                    "%taxperiod%", r.getTaxPeriod(),
+                    "%taxpaymentperiod%", r.getTaxPaymentPeriod(),
+                    "%taxautopayer%", r.getTaxAutopayer() == null ? "none" : String.valueOf(UUIDCache.getNameFromUUID(r.getTaxAutopayer())),
+                    "%taxowed%", String.format("%.2f", taxesOwed)));
         } else {
-            PSL.msg(p, INFO_HELP);
+            sendHelp(p.getPlayer(), INFO_HELP);
         }
         return true;
     }
 
     public boolean taxPay(String[] args, PSPlayer p) {
         if (args.length != 3 && args.length != 4)
-            return PSL.msg(p, PAY_HELP);
+            return sendHelp(p.getPlayer(), PAY_HELP);
         // the amount to pay must be a number
         if (!NumberUtils.isNumber(args[2]))
-            return PSL.msg(p, PAY_HELP);
+            return sendHelp(p.getPlayer(), PAY_HELP);
 
         PSRegion r = resolveRegion(args.length == 4 ? args[3] : null, p);
         if (r == null) return true;
 
         // player must be owner to pay for taxes
         if (!r.isOwner(p.getUuid()))
-            return PSL.msg(p, PSL.NOT_OWNER.msg());
+            return PSL.NOT_OWNER.sendRendered(p.getPlayer(), Map.of());
 
         double payment = Double.parseDouble(args[2]);
         // must be higher than or equal to zero
         if (payment <= 0)
-            return PSL.msg(p, PAY_HELP);
+            return sendHelp(p.getPlayer(), PAY_HELP);
         // player must have this amount of money
         if (!p.hasAmount(payment))
-            return PSL.msg(p, PSL.NOT_ENOUGH_MONEY.msg().replace("%price%", String.format("%.2f", payment)));
+            return PSL.NOT_ENOUGH_MONEY.sendRendered(p.getPlayer(), Map.of("%price%", String.format("%.2f", payment)));
 
         // pay tax amount
         EconomyResponse res = r.payTax(p, payment);
-        PSL.msg(p, PSL.TAX_PAID.msg()
-                .replace("%amount%", String.format("%.2f", res.amount))
-                .replace("%region%", r.getName() == null ? r.getId() : r.getName() + "(" + r.getId() + ")"));
+        PSL.TAX_PAID.sendRendered(p.getPlayer(), java.util.Map.of(
+                "%amount%", String.format("%.2f", res.amount),
+                "%region%", r.getName() == null ? r.getId() : r.getName() + "(" + r.getId() + ")"));
         return true;
     }
 
     public boolean taxAutoPay(String[] args, PSPlayer p) {
         if (args.length != 2 && args.length != 3)
-            return PSL.msg(p, AUTOPAY_HELP);
+            return sendHelp(p.getPlayer(), AUTOPAY_HELP);
 
         PSRegion r = resolveRegion(args.length == 3 ? args[2] : null, p);
         if (r == null) return true;
 
         // player must be the owner of the region
         if (!r.isOwner(p.getUuid()))
-            return PSL.msg(p, PSL.NOT_OWNER.msg());
+            return PSL.NOT_OWNER.sendRendered(p.getPlayer(), Map.of());
 
         if (r.getTaxAutopayer() != null && r.getTaxAutopayer().equals(p.getUuid())) { // if removing the the tax autopayer
             r.setTaxAutopayer(null);
-            PSL.msg(p, PSL.TAX_SET_NO_AUTOPAYER.msg().replace("%region%", r.getName() == null ? r.getId() : r.getName() + "(" + r.getId() + ")"));
+            PSL.TAX_SET_NO_AUTOPAYER.sendRendered(p.getPlayer(), Map.of("%region%", r.getName() == null ? r.getId() : r.getName() + "(" + r.getId() + ")"));
         } else { // if the player is setting themselves as the tax autopayer
             r.setTaxAutopayer(p.getUuid());
-            PSL.msg(p, PSL.TAX_SET_AS_AUTOPAYER.msg().replace("%region%", r.getName() == null ? r.getId() : r.getName() + "(" + r.getId() + ")"));
+            PSL.TAX_SET_AS_AUTOPAYER.sendRendered(p.getPlayer(), Map.of("%region%", r.getName() == null ? r.getId() : r.getName() + "(" + r.getId() + ")"));
         }
         return true;
     }
@@ -214,20 +216,20 @@ public class ArgTax implements PSCommandArg {
         if (region == null) { // region the player is standing in
             r = PSRegion.fromLocationGroup(p.getPlayer().getLocation());
             if (r == null) {
-                PSL.msg(p, PSL.NOT_IN_REGION.msg());
+                PSL.NOT_IN_REGION.sendRendered(p.getPlayer(), Map.of());
                 return null;
             }
 
             // if taxes are disabled for this region
             if (r.getTypeOptions() == null || r.getTypeOptions().taxPeriod == -1) {
-                PSL.msg(p, PSL.TAX_DISABLED_REGION.msg());
+                PSL.TAX_DISABLED_REGION.sendRendered(p.getPlayer(), Map.of());
                 return null;
             }
 
         } else { // region query
             List<PSRegion> list = ProtectionStones.getPSRegions(p.getPlayer().getWorld(), region);
             if (list.isEmpty()) {
-                PSL.msg(p, PSL.REGION_DOES_NOT_EXIST.msg());
+                PSL.REGION_DOES_NOT_EXIST.sendRendered(p.getPlayer(), Map.of());
                 return null;
             } else {
                 r = list.get(0);

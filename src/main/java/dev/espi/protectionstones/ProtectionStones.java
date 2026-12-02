@@ -25,14 +25,13 @@ import dev.espi.protectionstones.commands.PSCommandArg;
 import dev.espi.protectionstones.placeholders.PSPlaceholderExpansion;
 import dev.espi.protectionstones.utils.BlockUtil;
 import dev.espi.protectionstones.utils.RecipeUtil;
-import dev.espi.protectionstones.utils.upgrade.LegacyUpgrade;
+import dev.espi.protectionstones.utils.upgrade.SchemaGuard;
 import dev.espi.protectionstones.utils.UUIDCache;
 import dev.espi.protectionstones.utils.WGUtils;
 import net.milkbowl.vault.economy.Economy;
 import org.bstats.bukkit.Metrics;
 import org.bukkit.*;
 import org.bukkit.block.Block;
-import org.bukkit.command.CommandMap;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemFlag;
@@ -41,12 +40,12 @@ import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.meta.SkullMeta;
 import org.bukkit.inventory.meta.tags.CustomItemTagContainer;
 import org.bukkit.inventory.meta.tags.ItemTagType;
+import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.RegisteredServiceProvider;
 import org.bukkit.plugin.java.JavaPlugin;
 import net.luckperms.api.LuckPerms;
 
 import java.io.File;
-import java.lang.reflect.Field;
 import java.util.*;
 import java.util.logging.Logger;
 
@@ -425,12 +424,8 @@ public class ProtectionStones extends JavaPlugin {
             try { // check if tag byte is 1
                 Byte isPSBlock = tagContainer.getCustomTag(new NamespacedKey(ProtectionStones.getInstance(), "isPSBlock"), ItemTagType.BYTE);
                 tag = isPSBlock != null && isPSBlock == 1;
-            } catch (IllegalArgumentException es) {
-                try { // some nbt data may be using a string (legacy nbt from ps version 2.0.0 -> 2.0.6)
-                    String isPSBlock = tagContainer.getCustomTag(new NamespacedKey(ProtectionStones.getInstance(), "isPSBlock"), ItemTagType.STRING);
-                    tag = isPSBlock != null && isPSBlock.equals("true");
-                } catch (IllegalArgumentException ignored) {
-                }
+            } catch (IllegalArgumentException incompatibleTag) {
+                return false;
             }
         }
 
@@ -482,12 +477,7 @@ public class ProtectionStones extends JavaPlugin {
         }
 
         // add display name and lore
-        if (!b.displayName.equals("")) {
-            im.setDisplayName(ChatColor.translateAlternateColorCodes('&', b.displayName));
-        }
-        List<String> lore = new ArrayList<>();
-        for (String s : b.lore) lore.add(ChatColor.translateAlternateColorCodes('&', s));
-        im.setLore(lore);
+        dev.espi.protectionstones.utils.ItemText.apply(im, b.displayName, b.lore);
 
         // hide enchant name (cannot call addUnsafeEnchantment here)
         if (b.enchantedEffect) {
@@ -504,6 +494,7 @@ public class ProtectionStones extends JavaPlugin {
 
     // called on first start, and /ps reload
     public static void loadConfig(boolean isReload) {
+        SchemaGuard.validate(getInstance().getDataFolder().toPath());
         // remove old ps crafting recipes
         RecipeUtil.removePSRecipes();
 
@@ -520,35 +511,27 @@ public class ProtectionStones extends JavaPlugin {
         if (ProtectionStones.getInstance().economy != null) ProtectionStones.getInstance().economy.stop();
         ProtectionStones.getInstance().economy = new PSEconomy();
 
-        // add command to Bukkit (using reflection)
-        if (!isReload) {
-            try {
-                final Field bukkitCommandMap = Bukkit.getServer().getClass().getDeclaredField("commandMap");
-                bukkitCommandMap.setAccessible(true);
-                CommandMap commandMap = (CommandMap) bukkitCommandMap.get(Bukkit.getServer());
-
-                PSCommand psc = new PSCommand(getInstance().configOptions.base_command);
-                for (String command : getInstance().configOptions.aliases) { // add aliases
-                    psc.getAliases().add(command);
-                }
-                commandMap.register(getInstance().configOptions.base_command, psc); // register command
-
-            } catch (Exception | NoSuchMethodError e) {
-                ProtectionStones.getPluginLogger().severe("Unable to load plugin commands!");
-                e.printStackTrace();
-            }
-
-        }
     }
 
     @Override
     public void onLoad() {
-        // register WG flags
+        if (!hasRequiredPlugins()) {
+            getLogger().severe("WorldGuard and WorldEdit are required; custom flags cannot be registered.");
+            return;
+        }
+        // WorldGuard flags must be registered before either plugin is enabled.
         FlagHandler.registerFlags();
     }
 
     @Override
     public void onEnable() {
+        if (!areRequiredDependenciesEnabled()) {
+            getLogger().severe("WorldGuard and WorldEdit are required! Disabling ProtectionStones...");
+            getServer().getPluginManager().disablePlugin(this);
+            return;
+        }
+
+        if (!SchemaGuard.runValidated(getDataFolder().toPath(), () -> {}, this::disableForSchema)) return;
         FlagHandler.registerHandlers(); // register custom WG flag handlers
 
         TomlFormat.instance();
@@ -567,12 +550,6 @@ public class ProtectionStones extends JavaPlugin {
 
         // register event listeners
         getServer().getPluginManager().registerEvents(new ListenerClass(), this);
-
-        // check that WorldGuard and WorldEdit are enabled (WorldGuard will only be enabled if there's WorldEdit)
-        if (getServer().getPluginManager().getPlugin("WorldGuard") == null || !getServer().getPluginManager().getPlugin("WorldGuard").isEnabled()) {
-            getLogger().severe("WorldGuard or WorldEdit not enabled! Disabling ProtectionStones...");
-            getServer().getPluginManager().disablePlugin(this);
-        }
 
         // check if Vault is enabled (for economy support)
         if (getServer().getPluginManager().getPlugin("Vault") != null && getServer().getPluginManager().getPlugin("Vault").isEnabled()) {
@@ -611,6 +588,16 @@ public class ProtectionStones extends JavaPlugin {
         // load configuration
         loadConfig(false);
 
+        // Paper invokes this handler during its command registration lifecycle.
+        getLifecycleManager().registerEventHandler(
+                io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents.COMMANDS,
+                event -> event.registrar().register(
+                        new PSCommand().createCommandNode(configOptions.base_command),
+                        null,
+                        configOptions.aliases
+                )
+        );
+
         // register protectionstones.flags.edit.[flag] permission
         FlagHandler.initializePermissions();
 
@@ -648,17 +635,24 @@ public class ProtectionStones extends JavaPlugin {
             }
         }
 
-        // check if UUIDs have been upgraded already
-        getLogger().info("Checking if PS regions have been updated to UUIDs...");
+        getLogger().info("ProtectionStones has successfully started!");
+    }
 
-        // update to UUIDs
-        if (configOptions.uuidupdated == null || !configOptions.uuidupdated)
-            LegacyUpgrade.convertToUUID();
+    private boolean hasRequiredPlugins() {
+        Plugin worldGuard = getServer().getPluginManager().getPlugin("WorldGuard");
+        Plugin worldEdit = getServer().getPluginManager().getPlugin("WorldEdit");
+        return worldGuard != null && worldEdit != null;
+    }
 
-        if (configOptions.regionNegativeMinMaxUpdated == null || !configOptions.regionNegativeMinMaxUpdated)
-            LegacyUpgrade.upgradeRegionsWithNegativeYValues();
+    public void disableForSchema(String message) {
+        getLogger().severe(message);
+        getServer().getPluginManager().disablePlugin(this);
+    }
 
-        getLogger().info(ChatColor.WHITE + "ProtectionStones has successfully started!");
+    private boolean areRequiredDependenciesEnabled() {
+        if (!hasRequiredPlugins()) return false;
+        return getServer().getPluginManager().getPlugin("WorldGuard").isEnabled()
+                && getServer().getPluginManager().getPlugin("WorldEdit").isEnabled();
     }
 
 }

@@ -17,11 +17,19 @@ package dev.espi.protectionstones.utils;
 
 import dev.espi.protectionstones.PSL;
 import dev.espi.protectionstones.PSRegion;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.entity.Player;
 
 import java.util.List;
+import java.util.Map;
 
 public class ChatUtil {
+    public static Component unconfiguredRegionMessage(String type) {
+        return Component.text("This region is problematic, and the block type (" + type
+                + ") is not configured. Please contact an administrator.", NamedTextColor.RED);
+    }
+
     public static void displayDuplicateRegionAliases(Player p, List<PSRegion> r) {
         StringBuilder rep = new StringBuilder(r.get(0).getId() + " (" + r.get(0).getWorld().getName() + ")");
 
@@ -29,6 +37,6 @@ public class ChatUtil {
             rep.append(String.format(", %s (%s)", r.get(i).getId(), r.get(i).getWorld().getName()));
         }
 
-        PSL.msg(p, PSL.SPECIFY_ID_INSTEAD_OF_ALIAS.msg().replace("%regions%", rep.toString()));
+        PSL.SPECIFY_ID_INSTEAD_OF_ALIAS.sendRendered(p, Map.of("%regions%", rep.toString()));
     }
 }

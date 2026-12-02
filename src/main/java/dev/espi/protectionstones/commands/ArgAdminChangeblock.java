@@ -20,7 +20,7 @@ import com.sk89q.worldguard.protection.regions.ProtectedRegion;
 import dev.espi.protectionstones.*;
 import dev.espi.protectionstones.utils.WGUtils;
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.World;
 import org.bukkit.command.CommandSender;
 
@@ -31,17 +31,17 @@ class ArgAdminChangeblock {
     // /ps admin changeblock [world] [fromblockalias] [toblockalias]
     static boolean argumentAdminChangeblock(CommandSender p, String[] args) {
         if (args.length < 5) {
-            PSL.msg(p, ArgAdmin.getChangeBlockHelp());
+            p.sendMessage(ArgAdmin.getChangeBlockHelpComponent());
             return true;
         }
 
         String world = args[2], fromBlockAlias = args[3], toBlockAlias = args[4];
         if (ProtectionStones.getProtectBlockFromAlias(fromBlockAlias) == null) {
-            PSL.msg(p, ChatColor.GRAY + "The type to change from is not a registered protection block!");
+            AdminText.send(p, "The type to change from is not a registered protection block!", NamedTextColor.GRAY);
             return true;
         }
         if (ProtectionStones.getProtectBlockFromAlias(toBlockAlias) == null) {
-            PSL.msg(p, ChatColor.GRAY + "The type to change to is not a registered protection block!");
+            AdminText.send(p, "The type to change to is not a registered protection block!", NamedTextColor.GRAY);
             return true;
         }
 
@@ -50,7 +50,7 @@ class ArgAdminChangeblock {
 
         Consumer<PSRegion> convertFunction = (region) -> {
             if (region.getType().equals(fromBlock)) {
-                p.sendMessage(ChatColor.GRAY + "Changing " + region.getId() + "...");
+                AdminText.send(p, "Changing " + region.getId() + "...", NamedTextColor.GRAY);
 
                 region.setType(ProtectionStones.getBlockOptions(toBlock));
             }
@@ -58,11 +58,11 @@ class ArgAdminChangeblock {
 
         World w = Bukkit.getWorld(world);
         if (w == null) {
-            return PSL.msg(p, PSL.INVALID_WORLD.msg());
+            return PSL.INVALID_WORLD.sendRendered(p, java.util.Map.of());
         }
         RegionManager rgm = WGUtils.getRegionManagerWithWorld(w);
         if (rgm == null) {
-            return PSL.msg(p, ChatColor.GRAY + "The world does not have WorldGuard configured!");
+            return AdminText.send(p, "The world does not have WorldGuard configured!", NamedTextColor.GRAY);
         }
         for (ProtectedRegion r : rgm.getRegions().values()) {
             if (ProtectionStones.isPSRegion(r)) {
@@ -78,7 +78,7 @@ class ArgAdminChangeblock {
             }
         }
 
-        p.sendMessage(ChatColor.GRAY + "Done!");
+        AdminText.send(p, "Done!", NamedTextColor.GRAY);
 
         return true;
     }

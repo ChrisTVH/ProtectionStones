@@ -29,6 +29,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.stream.Collectors;
 
@@ -136,9 +137,9 @@ public class PSEconomy {
                     EconomyResponse res = r.payTax(psp, psp.getBalance());
 
                     if (psp.getPlayer() != null && res.amount != 0) {
-                        PSL.msg(psp.getPlayer(), PSL.TAX_PAID.msg()
-                                .replace("%amount%", String.format("%.2f", res.amount))
-                                .replace("%region%", r.getName() == null ? r.getId() : r.getName() + " (" + r.getId() + ")"));
+                        PSL.TAX_PAID.sendRendered(psp.getPlayer(), Map.of(
+                                "%amount%", String.format("%.2f", res.amount),
+                                "%region%", r.getName() == null ? r.getId() : r.getName() + " (" + r.getId() + ")"));
                     }
                 }
 
@@ -163,14 +164,14 @@ public class PSEconomy {
         // not enough money for rent
         if (!tenant.hasAmount(r.getPrice())) {
             if (tenant.getOfflinePlayer().isOnline()) {
-                PSL.msg(Bukkit.getPlayer(r.getTenant()), PSL.RENT_EVICT_NO_MONEY_TENANT.msg()
-                        .replace("%region%", r.getName() != null ? r.getName() : r.getId())
-                        .replace("%price%", String.format("%.2f", r.getPrice())));
+                PSL.RENT_EVICT_NO_MONEY_TENANT.sendRendered(Bukkit.getPlayer(r.getTenant()), Map.of(
+                        "%region%", r.getName() != null ? r.getName() : r.getId(),
+                        "%price%", String.format("%.2f", r.getPrice())));
             }
             if (landlord.getOfflinePlayer().isOnline()) {
-                PSL.msg(Bukkit.getPlayer(r.getLandlord()), PSL.RENT_EVICT_NO_MONEY_LANDLORD.msg()
-                        .replace("%region%", r.getName() != null ? r.getName() : r.getId())
-                        .replace("%tenant%", tenant.getName()));
+                PSL.RENT_EVICT_NO_MONEY_LANDLORD.sendRendered(Bukkit.getPlayer(r.getLandlord()), Map.of(
+                        "%region%", r.getName() != null ? r.getName() : r.getId(),
+                        "%tenant%", String.valueOf(tenant.getName())));
             }
             r.removeRenting();
             return;
@@ -178,16 +179,16 @@ public class PSEconomy {
 
         // send payment messages
         if (tenant.getOfflinePlayer().isOnline()) {
-            PSL.msg(Bukkit.getPlayer(r.getTenant()), PSL.RENT_PAID_TENANT.msg()
-                    .replace("%price%", String.format("%.2f", r.getPrice()))
-                    .replace("%landlord%", landlord.getName())
-                    .replace("%region%", r.getName() != null ? r.getName() : r.getId()));
+            PSL.RENT_PAID_TENANT.sendRendered(Bukkit.getPlayer(r.getTenant()), Map.of(
+                    "%price%", String.format("%.2f", r.getPrice()),
+                    "%landlord%", String.valueOf(landlord.getName()),
+                    "%region%", r.getName() != null ? r.getName() : r.getId()));
         }
         if (landlord.getOfflinePlayer().isOnline()) {
-            PSL.msg(Bukkit.getPlayer(r.getLandlord()), PSL.RENT_PAID_LANDLORD.msg()
-                    .replace("%price%", String.format("%.2f", r.getPrice()))
-                    .replace("%tenant%", tenant.getName())
-                    .replace("%region%", r.getName() != null ? r.getName() : r.getId()));
+            PSL.RENT_PAID_LANDLORD.sendRendered(Bukkit.getPlayer(r.getLandlord()), Map.of(
+                    "%price%", String.format("%.2f", r.getPrice()),
+                    "%tenant%", String.valueOf(tenant.getName()),
+                    "%region%", r.getName() != null ? r.getName() : r.getId()));
         }
 
         // update money must be run in main thread

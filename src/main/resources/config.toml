@@ -1,4 +1,6 @@
-# Please do not change the config version unless you know what you are doing!
+# Schema marker for this release; do not change it to bypass upgrade checks.
+protectionstones_schema = "paper-26.2-1"
+# Historical configuration version, retained for compatibility.
 config_version = 16
 uuidupdated = true
 region_negative_min_max_updated = true

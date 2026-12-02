@@ -58,23 +58,23 @@ public class ArgView implements PSCommandArg {
         PSRegion r = PSRegion.fromLocationGroup(p.getLocation());
 
         if (!p.hasPermission("protectionstones.view")) {
-            PSL.msg(p, PSL.NO_PERMISSION_VIEW.msg());
+            PSL.NO_PERMISSION_VIEW.sendRendered(p, java.util.Map.of());
             return true;
         }
         if (r == null) {
-            PSL.msg(p, PSL.NOT_IN_REGION.msg());
+            PSL.NOT_IN_REGION.sendRendered(p, java.util.Map.of());
             return true;
         }
         if (!p.hasPermission("protectionstones.view.others") && WGUtils.hasNoAccess(r.getWGRegion(), p, WorldGuardPlugin.inst().wrapPlayer(p), true)) {
-            PSL.msg(p, PSL.NO_ACCESS.msg());
+            PSL.NO_ACCESS.sendRendered(p, java.util.Map.of());
             return true;
         }
         if (cooldown.contains(p.getUniqueId())) {
-            PSL.msg(p, PSL.VIEW_COOLDOWN.msg());
+            PSL.VIEW_COOLDOWN.sendRendered(p, java.util.Map.of());
             return true;
         }
 
-        PSL.msg(p, PSL.VIEW_GENERATING.msg());
+        PSL.VIEW_GENERATING.sendRendered(p, java.util.Map.of());
 
         // add player to cooldown
         cooldown.add(p.getUniqueId());

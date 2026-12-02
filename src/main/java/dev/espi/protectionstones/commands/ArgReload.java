@@ -17,6 +17,7 @@ package dev.espi.protectionstones.commands;
 
 import dev.espi.protectionstones.PSL;
 import dev.espi.protectionstones.ProtectionStones;
+import dev.espi.protectionstones.utils.upgrade.SchemaGuard;
 import org.bukkit.command.CommandSender;
 
 import java.util.Arrays;
@@ -51,12 +52,16 @@ public class ArgReload implements PSCommandArg {
     @Override
     public boolean executeArgument(CommandSender p, String[] args, HashMap<String, String> flags) {
         if (!p.hasPermission("protectionstones.admin")) {
-            PSL.msg(p, PSL.NO_PERMISSION_ADMIN.msg());
+            PSL.NO_PERMISSION_ADMIN.sendRendered(p, java.util.Map.of());
             return true;
         }
-        PSL.msg(p, PSL.RELOAD_START.msg());
-        ProtectionStones.loadConfig(true);
-        PSL.msg(p, PSL.RELOAD_COMPLETE.msg());
+        PSL.RELOAD_START.sendRendered(p, java.util.Map.of());
+        ProtectionStones plugin = ProtectionStones.getInstance();
+        if (!SchemaGuard.runValidated(plugin.getDataFolder().toPath(), () -> ProtectionStones.loadConfig(true), message -> {
+            plugin.disableForSchema(message);
+            p.sendMessage(net.kyori.adventure.text.Component.text(message));
+        })) return true;
+        PSL.RELOAD_COMPLETE.sendRendered(p, java.util.Map.of());
         return true;
     }
 

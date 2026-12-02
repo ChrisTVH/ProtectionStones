@@ -24,8 +24,9 @@ import com.sk89q.worldguard.protection.regions.ProtectedRegion;
 import dev.espi.protectionstones.*;
 import dev.espi.protectionstones.utils.UUIDCache;
 import dev.espi.protectionstones.utils.WGUtils;
+import dev.espi.protectionstones.utils.ChatUtil;
+import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
@@ -59,43 +60,40 @@ public class ArgInfo implements PSCommandArg {
         PSRegion r = PSRegion.fromLocationGroupUnsafe(p.getLocation());
 
         if (r == null)
-            return PSL.NOT_IN_REGION.send(p);
+            return PSL.NOT_IN_REGION.sendRendered(p, Map.of());
 
         if (!p.hasPermission("protectionstones.info.others") && WGUtils.hasNoAccess(r.getWGRegion(), p, WorldGuardPlugin.inst().wrapPlayer(p), true))
-            return PSL.NO_ACCESS.send(p);
+            return PSL.NO_ACCESS.sendRendered(p, java.util.Map.of());
 
         if (r.getTypeOptions() == null) {
-            PSL.msg(p, ChatColor.RED + "This region is problematic, and the block type (" + r.getType() + ") is not configured. Please contact an administrator.");
-            Bukkit.getLogger().info(ChatColor.RED + "This region is problematic, and the block type (" + r.getType() + ") is not configured.");
+            p.sendMessage(ChatUtil.unconfiguredRegionMessage(r.getType()));
+            Bukkit.getLogger().info("This region is problematic, and the block type (" + r.getType() + ") is not configured.");
             return true;
         }
 
         if (args.length == 1) { // info of current region player is in
             if (!p.hasPermission("protectionstones.info"))
-                return PSL.NO_PERMISSION_INFO.send(p);
+                return PSL.NO_PERMISSION_INFO.sendRendered(p, Map.of());
 
-            PSL.msg(p, PSL.INFO_HEADER.msg());
+            PSL.INFO_HEADER.sendRendered(p, Map.of());
 
             // region: %region%, priority: %priority%
-            StringBuilder sb = new StringBuilder();
-
-            if (r.getName() == null) {
-                PSL.INFO_REGION2.append(sb, r.getId());
-            } else {
-                PSL.INFO_REGION2.append(sb, r.getName() + " (" + r.getId() + ")");
-            }
-
+            Component line = PSL.INFO_REGION2.render(Map.of("%region%", r.getName() == null
+                    ? r.getId() : r.getName() + " (" + r.getId() + ")"));
             if (!PSL.INFO_PRIORITY2.isEmpty()) {
-                sb.append(", ").append(PSL.INFO_PRIORITY2.format(r.getWGRegion().getPriority()));
+                line = line.append(Component.text(", ")).append(PSL.INFO_PRIORITY2.render(
+                        Map.of("%priority%", String.valueOf(r.getWGRegion().getPriority()))));
             }
-            PSL.msg(p, sb.toString());
+            if (!PSL.INFO_REGION2.isEmpty() || !PSL.INFO_PRIORITY2.isEmpty()) p.sendMessage(line);
 
             // type: %type%
             if (r instanceof PSGroupRegion) {
-                PSL.INFO_TYPE2.send(p, r.getTypeOptions().alias + " " + PSL.INFO_MAY_BE_MERGED.msg());
+                Component type = Component.text(r.getTypeOptions().alias + " ")
+                        .append(PSL.INFO_MAY_BE_MERGED.render(Map.of()));
+                if (!PSL.INFO_TYPE2.isEmpty()) p.sendMessage(PSL.INFO_TYPE2.renderComponents(Map.of("%type%", type)));
                 displayMerged(p, (PSGroupRegion) r);
             } else {
-                PSL.INFO_TYPE2.send(p, r.getTypeOptions().alias);
+                PSL.INFO_TYPE2.sendRendered(p, Map.of("%type%", r.getTypeOptions().alias));
             }
 
             displayEconomy(p, r);
@@ -105,9 +103,9 @@ public class ArgInfo implements PSCommandArg {
 
             if (r.getParent() != null) {
                 if (r.getName() != null) {
-                    PSL.INFO_PARENT2.send(p, r.getParent().getName() + " (" + r.getParent().getId() + ")");
+                    PSL.INFO_PARENT2.sendRendered(p, Map.of("%parentregion%", r.getParent().getName() + " (" + r.getParent().getId() + ")"));
                 } else {
-                    PSL.INFO_PARENT2.send(p, r.getParent().getId());
+                    PSL.INFO_PARENT2.sendRendered(p, Map.of("%parentregion%", r.getParent().getId()));
                 }
             }
 
@@ -115,15 +113,12 @@ public class ArgInfo implements PSCommandArg {
             BlockVector3 max = r.getWGRegion().getMaximumPoint();
             // only show x,z if it's at block limit
             if (min.getBlockY() == WGUtils.MIN_BUILD_HEIGHT && max.getBlockY() == WGUtils.MAX_BUILD_HEIGHT) {
-                PSL.INFO_BOUNDS_XZ.send(p,
-                        min.getBlockX(), min.getBlockZ(),
-                        max.getBlockX(), max.getBlockZ()
-                );
+                PSL.INFO_BOUNDS_XZ.sendRendered(p, Map.of("%minx%", "" + min.getBlockX(), "%minz%", "" + min.getBlockZ(),
+                        "%maxx%", "" + max.getBlockX(), "%maxz%", "" + max.getBlockZ()));
             } else {
-                PSL.INFO_BOUNDS_XYZ.send(p,
-                        min.getBlockX(), min.getBlockY(), min.getBlockZ(),
-                        max.getBlockX(), max.getBlockY(), max.getBlockZ()
-                );
+                PSL.INFO_BOUNDS_XYZ.sendRendered(p, Map.of("%minx%", "" + min.getBlockX(), "%miny%", "" + min.getBlockY(),
+                        "%minz%", "" + min.getBlockZ(), "%maxx%", "" + max.getBlockX(),
+                        "%maxy%", "" + max.getBlockY(), "%maxz%", "" + max.getBlockZ()));
             }
 
         } else if (args.length == 2) { // get specific information on current region
@@ -131,27 +126,27 @@ public class ArgInfo implements PSCommandArg {
             switch (args[1].toLowerCase()) {
                 case "members":
                     if (!p.hasPermission("protectionstones.members"))
-                        return PSL.NO_PERMISSION_MEMBERS.send(p);
+                        return PSL.NO_PERMISSION_MEMBERS.sendRendered(p, Map.of());
 
                     displayMembers(p, r.getWGRegion());
                     break;
                 case "owners":
                     if (!p.hasPermission("protectionstones.owners"))
-                        return PSL.NO_PERMISSION_OWNERS.send(p);
+                        return PSL.NO_PERMISSION_OWNERS.sendRendered(p, Map.of());
 
                     displayOwners(p, r.getWGRegion());
                     break;
                 case "flags":
                     if (!p.hasPermission("protectionstones.flags"))
-                        return PSL.NO_PERMISSION_FLAGS.send(p);
+                        return PSL.NO_PERMISSION_FLAGS.sendRendered(p, Map.of());
                         displayFlags(p, r);
                     break;
                 default:
-                    PSL.INFO_HELP.send(p);
+                    PSL.INFO_HELP.sendRendered(p, java.util.Map.of());
                     break;
             }
         } else {
-            PSL.INFO_HELP.send(p);
+            PSL.INFO_HELP.sendRendered(p, java.util.Map.of());
         }
         return true;
     }
@@ -166,24 +161,24 @@ public class ArgInfo implements PSCommandArg {
         for (PSMergedRegion pr : r.getMergedRegions()) {
             msg.append(pr.getId()).append(" (").append(pr.getTypeOptions().alias).append("), ");
         }
-        PSL.INFO_MERGED2.send(p, msg);
+        PSL.INFO_MERGED2.sendRendered(p, Map.of("%merged%", msg.toString()));
     }
 
     private static void displayEconomy(Player p, PSRegion r) {
         if (r.forSale()) {
-            PSL.INFO_AVAILABLE_FOR_SALE.send(p);
-            PSL.INFO_SELLER2.send(p, UUIDCache.getNameFromUUID(r.getLandlord()));
-            PSL.INFO_PRICE2.send(p, String.format("%.2f", r.getPrice()));
+            PSL.INFO_AVAILABLE_FOR_SALE.sendRendered(p, Map.of());
+            PSL.INFO_SELLER2.sendRendered(p, Map.of("%seller%", String.valueOf(UUIDCache.getNameFromUUID(r.getLandlord()))));
+            PSL.INFO_PRICE2.sendRendered(p, Map.of("%price%", String.format("%.2f", r.getPrice())));
         }
         if (r.getRentStage() == PSRegion.RentStage.LOOKING_FOR_TENANT) {
-            PSL.INFO_AVAILABLE_FOR_SALE.send(p);
+            PSL.INFO_AVAILABLE_FOR_SALE.sendRendered(p, Map.of());
         }
         if (r.getRentStage() == PSRegion.RentStage.RENTING) {
-            PSL.INFO_TENANT2.send(p, UUIDCache.getNameFromUUID(r.getTenant()));
+            PSL.INFO_TENANT2.sendRendered(p, Map.of("%tenant%", String.valueOf(UUIDCache.getNameFromUUID(r.getTenant()))));
         }
         if (r.getRentStage() != PSRegion.RentStage.NOT_RENTING) {
-            PSL.INFO_LANDLORD2.send(p, UUIDCache.getNameFromUUID(r.getLandlord()));
-            PSL.INFO_RENT2.send(p, String.format("%.2f", r.getPrice()));
+            PSL.INFO_LANDLORD2.sendRendered(p, Map.of("%landlord%", String.valueOf(UUIDCache.getNameFromUUID(r.getLandlord()))));
+            PSL.INFO_RENT2.sendRendered(p, Map.of("%rent%", String.format("%.2f", r.getPrice())));
         }
     }
 
@@ -204,15 +199,15 @@ public class ArgInfo implements PSCommandArg {
                 } else {
                     flagDisp.append(String.format("%s: %s, ", flag.getName(), flagValue));
                 }
-                flagDisp.append(ChatColor.GRAY);
             }
         }
 
         if (flagDisp.length() > 2) {
             flagDisp = new StringBuilder(flagDisp.substring(0, flagDisp.length() - 2) + ".");
-            PSL.INFO_FLAGS2.send(p, flagDisp);
+            PSL.INFO_FLAGS2.sendRendered(p, Map.of("%flags%", flagDisp.toString()));
         } else {
-            PSL.INFO_FLAGS2.send(p, PSL.INFO_NO_FLAGS.msg());
+            if (!PSL.INFO_FLAGS2.isEmpty()) p.sendMessage(PSL.INFO_FLAGS2.renderComponents(
+                    Map.of("%flags%", PSL.INFO_NO_FLAGS.render(Map.of()))));
         }
     }
 
@@ -220,7 +215,9 @@ public class ArgInfo implements PSCommandArg {
         DefaultDomain owners = region.getOwners();
         StringBuilder msg = new StringBuilder();
         if (owners.size() == 0) {
-            PSL.INFO_NO_OWNERS.append(msg);
+            if (!PSL.INFO_OWNERS2.isEmpty()) p.sendMessage(PSL.INFO_OWNERS2.renderComponents(
+                    Map.of("%owners%", PSL.INFO_NO_OWNERS.render(Map.of()))));
+            return;
         } else {
             for (UUID uuid : owners.getUniqueIds()) {
                 String name = UUIDCache.getNameFromUUID(uuid);
@@ -232,14 +229,16 @@ public class ArgInfo implements PSCommandArg {
             }
             msg = new StringBuilder(msg.substring(0, msg.length() - 2));
         }
-        PSL.INFO_OWNERS2.send(p, msg);
+        PSL.INFO_OWNERS2.sendRendered(p, Map.of("%owners%", msg.toString()));
     }
 
     private static void displayMembers(Player p, ProtectedRegion region) {
         DefaultDomain members = region.getMembers();
         StringBuilder msg = new StringBuilder();
         if (members.size() == 0) {
-            PSL.INFO_NO_MEMBERS.append(msg);
+            if (!PSL.INFO_MEMBERS2.isEmpty()) p.sendMessage(PSL.INFO_MEMBERS2.renderComponents(
+                    Map.of("%members%", PSL.INFO_NO_MEMBERS.render(Map.of()))));
+            return;
         } else {
             for (UUID uuid : members.getUniqueIds()) {
                 String name = UUIDCache.getNameFromUUID(uuid);
@@ -251,6 +250,6 @@ public class ArgInfo implements PSCommandArg {
             }
             msg = new StringBuilder(msg.substring(0, msg.length() - 2));
         }
-        PSL.INFO_MEMBERS2.send(p, msg);
+        PSL.INFO_MEMBERS2.sendRendered(p, Map.of("%members%", msg.toString()));
     }
 }
